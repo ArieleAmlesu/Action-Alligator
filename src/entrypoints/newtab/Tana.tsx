@@ -229,7 +229,7 @@ function VistaTana({
       {serveBackup(dati.stato, dati.azioni, adesso) && <PromemoriaBackup ultimo={dati.stato.ultimoBackup} />}
 
       <section aria-labelledby="titolo-attive">
-        <h2 id="titolo-attive">Le tue azioni ({attive.length}/3)</h2>
+        <h2 id="titolo-attive" className="su-sfondo">Le tue azioni ({attive.length}/3)</h2>
         {attive.length === 0 && (
           <div className="scheda vuoto">
             <img src="/img/alligatore.webp" alt="" width={96} height={96} />
@@ -260,8 +260,8 @@ function VistaTana({
 
       {abitudiniDaRicontrollare.length > 0 && (
         <section aria-labelledby="titolo-abitudini">
-          <h2 id="titolo-abitudini">Abitudini da ricontrollare</h2>
-          <p className="muto piccolo">Ogni 30 giorni l'alligatore controlla che siano ancora lì.</p>
+          <h2 id="titolo-abitudini" className="su-sfondo">Abitudini da ricontrollare</h2>
+          <p className="piccolo su-sfondo">Ogni 30 giorni l'alligatore controlla che siano ancora lì.</p>
           {abitudiniDaRicontrollare.map((a) => (
             <SchedaAzione
               key={a.id}

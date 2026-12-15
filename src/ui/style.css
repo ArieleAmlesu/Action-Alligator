@@ -537,3 +537,63 @@ dialog::backdrop {
 .tranquilla-box p {
   margin: 0 0 4px;
 }
+
+/* --- Sfondo a immagine della nuova scheda --- */
+body.con-sfondo {
+  background: #1e2a22;
+}
+.sfondo {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.sfondo.pronta {
+  opacity: 1;
+}
+/* Velo scuro leggero, più denso in basso dove ci sono le schede. */
+.sfondo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 22, 16, 0.12) 0%, rgba(10, 22, 16, 0.38) 60%, rgba(10, 22, 16, 0.5) 100%);
+}
+@media (prefers-color-scheme: dark) {
+  .sfondo::after {
+    background: linear-gradient(180deg, rgba(4, 12, 10, 0.45) 0%, rgba(4, 12, 10, 0.65) 100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sfondo {
+    transition: none;
+  }
+}
+/* Testi che stanno direttamente sopra l'immagine */
+.con-sfondo .su-sfondo {
+  color: #fffcf3;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+}
+/* Intestazione con effetto vetro */
+.con-sfondo .eroe {
+  background: linear-gradient(160deg, rgba(127, 220, 182, 0.74), rgba(31, 179, 161, 0.66));
+  backdrop-filter: blur(12px) saturate(1.15);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+@media (prefers-color-scheme: dark) {
+  .con-sfondo .eroe {
+    background: linear-gradient(160deg, rgba(15, 63, 58, 0.78), rgba(13, 90, 82, 0.68));
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+}
+
+.anteprima-sfondo {
+  width: 192px;
+  height: 108px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--bordo);
+  flex-shrink: 0;
+}
