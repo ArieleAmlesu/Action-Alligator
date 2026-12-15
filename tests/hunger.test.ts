@@ -63,14 +63,21 @@ describe('fame giornaliera', () => {
     expect(r.ultimoGiornoValutato).toBe('2026-11-03');
   });
 
-  it('+1 per ogni giorno con azione in scadenza e nessuna Fatta', () => {
-    const stato = s({ ultimoGiornoValutato: '2026-11-01' });
-    // Azione in attesa dal 2 novembre: 2 e 3 sono giorni a digiuno.
-    const r = valutaGiorniPassati(stato, [azione({ prossimaComparsa: d(2026, 11, 2, 8) })], [], OGGI);
+  it('+1 per ogni giorno con Firefox aperto, azione in scadenza e nessuna Fatta', () => {
+    const stato = s({ ultimoGiornoValutato: '2026-11-01', giorniInScadenza: ['2026-11-02', '2026-11-03'] });
+    const r = valutaGiorniPassati(stato, [], [], OGGI);
     expect(r.fame).toBe(6);
     expect(r.ultimoGiornoValutato).toBe('2026-11-03');
     // Rivalutare lo stesso giorno non cambia nulla.
     expect(valutaGiorniPassati(r, [], [], OGGI + 3_600_000)).toEqual(r);
+  });
+
+  it('i giorni a computer spento non fanno salire la fame', () => {
+    // Vacanza: l'azione aspetta dal 20 ottobre, ma Firefox non era mai aperto.
+    const stato = s({ ultimoGiornoValutato: '2026-10-20', giorniInScadenza: ['2026-10-20'] });
+    const r = valutaGiorniPassati(stato, [azione({ prossimaComparsa: d(2026, 10, 20, 8) })], [], OGGI);
+    expect(r.fame).toBe(4);
+    expect(r.ultimoGiornoValutato).toBe('2026-11-03');
   });
 
   it('un giorno con una Fatta non conta', () => {

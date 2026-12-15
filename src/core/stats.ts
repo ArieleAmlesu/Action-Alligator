@@ -36,3 +36,25 @@ export function serveBackup(stato: StatoAlligatore, azioni: Azione[], adesso: nu
   const riferimento = stato.ultimoBackup ?? Math.min(...azioni.map((a) => a.creata));
   return adesso - riferimento >= GIORNI_TRA_BACKUP * GIORNO;
 }
+
+export type ModoNuovaScheda = 'completa' | 'tranquilla';
+
+/**
+ * Tana completa alla prima nuova scheda del giorno, pagina tranquilla dopo.
+ * Sempre completa quando la apri di proposito: clic su una notifica
+ * (?azione=…), "Apri la Tana" (?tana=1), Palude o Pancia (#palude, #pancia),
+ * o se l'impostazione è spenta.
+ */
+export function modoNuovaScheda(o: {
+  tanaVistaIl?: string;
+  unaVoltaAlGiorno: boolean;
+  adesso: number;
+  cerca: string;
+  hash: string;
+}): ModoNuovaScheda {
+  if (!o.unaVoltaAlGiorno) return 'completa';
+  const parametri = new URLSearchParams(o.cerca);
+  if (parametri.has('azione') || parametri.has('tana')) return 'completa';
+  if (o.hash === '#palude' || o.hash === '#pancia') return 'completa';
+  return o.tanaVistaIl === chiaveGiorno(o.adesso) ? 'tranquilla' : 'completa';
+}

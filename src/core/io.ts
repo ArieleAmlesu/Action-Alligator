@@ -115,6 +115,7 @@ function leggiImpostazioni(x: unknown): Impostazioni {
   richiedi(typeof app.attivo === 'boolean' && isStr(app.ora) && orarioValido(app.ora), 'Impostazioni: appuntamento non valido');
   return {
     appuntamento: { attivo: app.attivo as boolean, ora: app.ora as string },
+    tanaUnaVoltaAlGiorno: typeof x.tanaUnaVoltaAlGiorno === 'boolean' ? x.tanaUnaVoltaAlGiorno : true,
     finestreSilenzio: x.finestreSilenzio.map((f, i) => leggiFinestra(f, `Finestra di silenzio n. ${i + 1}`)),
     orariAttivi: leggiFinestra(x.orariAttivi, 'Orari attivi'),
     postit: { attivo: postit.attivo as boolean, siti: [...(postit.siti as string[])] },
@@ -135,6 +136,7 @@ function leggiStato(x: unknown): StatoAlligatore {
   if (isStr(x.revisioneFatta)) s.revisioneFatta = x.revisioneFatta;
   if (isNum(x.ultimoBackup)) s.ultimoBackup = x.ultimoBackup;
   if (isNum(x.backupRimandatoFino)) s.backupRimandatoFino = x.backupRimandatoFino;
+  if (isStr(x.tanaVistaIl)) s.tanaVistaIl = x.tanaVistaIl;
   return s;
 }
 
