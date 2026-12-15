@@ -175,6 +175,7 @@ Nelle impostazioni puoi attivare un piccolo post-it, solo sui siti che scegli. F
 
 - Tutti i dati restano in `browser.storage.local`, sul tuo computer.
 - Nessun server, nessuna analytics, nessun codice remoto.
+- Anche il carattere dei titoli (**Zilla Slab**, di Mozilla, licenza OFL) è incluso nell'estensione: non viene scaricato da internet.
 - Nella build di produzione una Content Security Policy (`connect-src 'none'`) impedisce alle pagine dell'estensione qualsiasi richiesta di rete, anche per errore.
 - Permessi:
 
@@ -204,3 +205,5 @@ Le illustrazioni originali (icona, alligatore con il mantello e paesaggio preist
 - le immagini dell'interfaccia in `public/img/`, compreso lo sfondo predefinito `sfondo.webp`.
 
 Per rigenerarle dopo aver cambiato le illustrazioni (facoltativo): `pip install pillow`, poi `python scripts/genera-immagini.py`.
+
+Lo stile sta in `src/ui/style.css`: colori, caratteri (Zilla Slab per i titoli, quello di sistema per il testo), spaziature e angoli sono variabili CSS in cima al file. La nuova scheda è un "diorama da museo": il paesaggio fa da scena e i riquadri da didascalie.
