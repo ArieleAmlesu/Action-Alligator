@@ -13,7 +13,7 @@ export function Popup() {
   const fino = dati.stato.silenzioFino && dati.stato.silenzioFino > adesso ? dati.stato.silenzioFino : undefined;
 
   async function apriTana() {
-    await browser.tabs.create({ url: browser.runtime.getURL('/newtab.html') });
+    await browser.tabs.create({ url: browser.runtime.getURL('/newtab.html?tana=1') });
     window.close();
   }
 

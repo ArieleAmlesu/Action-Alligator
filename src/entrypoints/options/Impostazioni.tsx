@@ -22,6 +22,7 @@ export function Impostazioni() {
         Tutto resta su questo computer, in Firefox. Nessun dato esce dall'estensione.
       </p>
       <Orari impostazioni={dati.impostazioni} />
+      <NuovaScheda attivo={dati.impostazioni.tanaUnaVoltaAlGiorno} />
       <PostIt impostazioni={dati.impostazioni} />
       <DatiSezione ultimoBackup={dati.stato.ultimoBackup} />
     </main>
@@ -49,7 +50,7 @@ function Orari({ impostazioni }: { impostazioni: TipoImpostazioni }) {
     e.preventDefault();
     if (errori.length) return;
     const attuali = (await leggiDati()).impostazioni;
-    await salvaImpostazioni({ ...bozza, postit: attuali.postit });
+    await salvaImpostazioni({ ...bozza, postit: attuali.postit, tanaUnaVoltaAlGiorno: attuali.tanaUnaVoltaAlGiorno });
     setEsito('Salvate. I promemoria di oggi sono stati ripianificati.');
   }
 
@@ -190,6 +191,27 @@ function Orari({ impostazioni }: { impostazioni: TipoImpostazioni }) {
         </span>
       </div>
     </form>
+  );
+}
+
+function NuovaScheda({ attivo }: { attivo: boolean }) {
+  const id = useId();
+  async function cambia(valore: boolean) {
+    const attuali = (await leggiDati()).impostazioni;
+    await salvaImpostazioni({ ...attuali, tanaUnaVoltaAlGiorno: valore });
+  }
+  return (
+    <section className="scheda" aria-labelledby={`${id}-titolo`}>
+      <h2 id={`${id}-titolo`}>Nuova scheda</h2>
+      <label className="riga" style={{ fontWeight: 400 }}>
+        <input type="checkbox" checked={attivo} onChange={(e) => void cambia(e.target.checked)} />
+        Mostra la Tana completa solo alla prima nuova scheda del giorno
+      </label>
+      <p className="muto piccolo" style={{ marginTop: 6 }}>
+        Le nuove schede successive mostrano una pagina tranquilla con l'azione del momento e il pulsante "Apri la Tana".
+        Togliendo la spunta, la Tana completa compare a ogni nuova scheda.
+      </p>
+    </section>
   );
 }
 

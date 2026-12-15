@@ -310,6 +310,6 @@ export async function chiudiNotifichePer(azioneId: string): Promise<void> {
 }
 
 export async function apriTana(azioneId?: string): Promise<void> {
-  const url = browser.runtime.getURL(`/newtab.html${azioneId ? `?azione=${encodeURIComponent(azioneId)}` : ''}`);
+  const url = browser.runtime.getURL(`/newtab.html${azioneId ? `?azione=${encodeURIComponent(azioneId)}` : '?tana=1'}`);
   await browser.tabs.create({ url });
 }

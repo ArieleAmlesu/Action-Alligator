@@ -474,3 +474,66 @@ dialog::backdrop {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* --- Messaggio con "Annulla" in basso --- */
+.barra-annulla {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 10;
+}
+.barra-annulla-box {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #17301f;
+  color: #fffcf3;
+  padding: 10px 12px 10px 18px;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  max-width: calc(100vw - 32px);
+}
+.barra-annulla-box button {
+  background: var(--oro);
+  border-color: var(--oro);
+  color: #17301f;
+  font-weight: 700;
+}
+@media (prefers-color-scheme: dark) {
+  .barra-annulla-box {
+    background: #eaf6ef;
+    color: #0b1a18;
+  }
+}
+
+/* --- Pagina tranquilla (nuove schede dopo la prima del giorno) --- */
+.tranquilla {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.tranquilla-box {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 560px;
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  box-shadow: var(--ombra);
+  padding: 16px 20px;
+  opacity: 0.92;
+}
+.tranquilla-box img {
+  border-radius: 14px;
+  flex-shrink: 0;
+}
+.tranquilla-box p {
+  margin: 0 0 4px;
+}

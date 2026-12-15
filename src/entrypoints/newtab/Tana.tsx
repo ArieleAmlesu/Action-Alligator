@@ -5,7 +5,7 @@ import type { Dati } from '../../core/io';
 import { componiMessaggio, STATO_SENZA_AZIONE } from '../../core/messages';
 import { inScadenza, SOGLIA_NON_ANCORA, type SceltaFaccioAlle } from '../../core/rhythm';
 import { scegliAzioneDaRicordare } from '../../core/scheduler';
-import { numeriSettimana, proponiRevisione, serveBackup } from '../../core/stats';
+import { modoNuovaScheda, numeriSettimana, proponiRevisione, serveBackup, type ModoNuovaScheda } from '../../core/stats';
 import type { Azione, Fonte } from '../../core/types';
 import {
   attivaAzione,
@@ -16,15 +16,29 @@ import {
   piuTardi,
   rispondiDomandaAbitudine,
   segnaRevisioneFatta,
+  segnaTanaVista,
+  type Chiusura,
   terminaSilenzio,
 } from '../../lib/operazioni';
 import { rimandaBackup, scaricaBackup } from '../../lib/backup';
 import { AggiuntaVeloce } from '../../ui/AggiuntaVeloce';
+import { BarraAnnulla, offriAnnulla } from '../../ui/Annulla';
 import { ModificaAzione, ScegliQualeChiudere, type CampoDaModificare } from '../../ui/Dialoghi';
 import { formattaOra, formattaQuando, minutiRimasti } from '../../ui/format';
 import { useAdesso, useDati } from '../../ui/useDati';
 
 type Vista = 'tana' | 'palude' | 'pancia';
+
+const TESTO_CHIUSURA: Record<Chiusura, string> = {
+  butta: 'Buttata.',
+  palude: 'Rimessa nella Palude.',
+  chiudi: 'Chiusa: è nella Pancia.',
+};
+
+/** Chiude un'azione e offre "Annulla" per qualche secondo. */
+async function chiudiConAnnulla(id: string, come: Chiusura) {
+  offriAnnulla(await chiudiAzione(id, come), TESTO_CHIUSURA[come]);
+}
 
 function vistaDaHash(): Vista {
   const h = location.hash.replace('#', '');
@@ -38,6 +52,21 @@ export function Tana() {
   const [evidenziata] = useState(() => new URLSearchParams(location.search).get('azione'));
   const [modifica, setModifica] = useState<{ azione: Azione; focus: CampoDaModificare } | null>(null);
   const [daAttivare, setDaAttivare] = useState<string | null>(null);
+  const [modo, setModo] = useState<ModoNuovaScheda | null>(null);
+
+  // Al caricamento: Tana completa alla prima nuova scheda del giorno, poi pagina tranquilla.
+  useEffect(() => {
+    if (!dati || modo !== null) return;
+    const m = modoNuovaScheda({
+      tanaVistaIl: dati.stato.tanaVistaIl,
+      unaVoltaAlGiorno: dati.impostazioni.tanaUnaVoltaAlGiorno,
+      adesso: Date.now(),
+      cerca: location.search,
+      hash: location.hash,
+    });
+    setModo(m);
+    if (m === 'completa') void segnaTanaVista();
+  }, [dati, modo]);
 
   useEffect(() => {
     const f = () => setVista(vistaDaHash());
@@ -51,7 +80,8 @@ export function Tana() {
     document.getElementById(`azione-${evidenziata}`)?.focus();
   }, [dati !== null, evidenziata]);
 
-  if (!dati) return <main className="contenitore" aria-busy="true" />;
+  if (!dati || modo === null) return <main className="contenitore" aria-busy="true" />;
+  if (modo === 'tranquilla') return <PaginaTranquilla dati={dati} adesso={adesso} onApri={() => setModo('completa')} />;
 
   const attive = dati.azioni.filter((a) => a.stato === 'attiva');
 
@@ -78,6 +108,7 @@ export function Tana() {
       {vista === 'palude' && <VistaPalude dati={dati} onAttiva={attivaConControllo} onModifica={apriModifica} />}
       {vista === 'pancia' && <VistaPancia dati={dati} />}
 
+      <BarraAnnulla />
       <ModificaAzione azione={modifica?.azione ?? null} focus={modifica?.focus} onChiudi={() => setModifica(null)} />
       <ScegliQualeChiudere
         aperto={daAttivare !== null}
@@ -308,12 +339,14 @@ function SchedaAzione({
   const onFatta = () =>
     esegui(async () => {
       const r = await fatta(azione.id);
-      return r.chiediAbitudine ? '' : 'Fatta! L\'alligatore ringrazia.';
+      offriAnnulla(r.ricevuta, r.chiediAbitudine ? 'Fatta! Quinta volta: rispondi alla domanda qui sopra.' : 'Fatta! L\'alligatore ringrazia.');
+      return '';
     });
   const onNonAncora = () =>
     esegui(async () => {
-      await nonAncora(azione.id);
-      return 'Ok, torna domani.';
+      const r = await nonAncora(azione.id);
+      offriAnnulla(r.ricevuta, 'Ok, torna domani.');
+      return '';
     });
   const onPiuTardi = () =>
     esegui(async () => {
@@ -364,13 +397,18 @@ function SchedaAzione({
             <button type="button" onClick={() => onModifica(azione, 'quando')}>
               Cambia momento
             </button>
-            <button type="button" className="pericolo" onClick={() => void chiudiAzione(azione.id, 'butta')}>
+            <button type="button" className="pericolo" onClick={() => void chiudiConAnnulla(azione.id, 'butta')}>
               Butta
             </button>
           </div>
         </div>
       )}
 
+      {azione.inAttesaAbitudine ? (
+        <p className="piccolo" style={{ marginTop: 8 }}>
+          Cinque volte fatta: rispondi alla domanda <strong>«È diventata abitudine?»</strong> qui sopra.
+        </p>
+      ) : (
       <div className="riga" style={{ marginTop: 8 }}>
         <button type="button" className="primario" onClick={onFatta}>
           Fatta
@@ -388,7 +426,8 @@ function SchedaAzione({
           Modifica
         </button>
       </div>
-      {menuOrario && (
+      )}
+      {menuOrario && !azione.inAttesaAbitudine && (
         <div className="riga" style={{ marginTop: 8 }} role="group" aria-label="Quando la fai?">
           <button type="button" onClick={() => onFaccioAlle('tra30')}>
             Tra 30 minuti
@@ -445,13 +484,13 @@ function Revisione({ dati, onAttiva }: { dati: Dati; onAttiva: (id: string) => P
               <li key={a.id} className="riga" style={{ justifyContent: 'space-between' }}>
                 <span>{a.faro}</span>
                 <span className="riga">
-                  <button type="button" onClick={() => void chiudiAzione(a.id, 'chiudi')}>
+                  <button type="button" onClick={() => void chiudiConAnnulla(a.id, 'chiudi')}>
                     Chiudi
                   </button>
-                  <button type="button" onClick={() => void chiudiAzione(a.id, 'palude')}>
+                  <button type="button" onClick={() => void chiudiConAnnulla(a.id, 'palude')}>
                     In Palude
                   </button>
-                  <button type="button" className="pericolo" onClick={() => void chiudiAzione(a.id, 'butta')}>
+                  <button type="button" className="pericolo" onClick={() => void chiudiConAnnulla(a.id, 'butta')}>
                     Butta
                   </button>
                 </span>
@@ -471,7 +510,7 @@ function Revisione({ dati, onAttiva }: { dati: Dati; onAttiva: (id: string) => P
                   <button type="button" onClick={() => void onAttiva(a.id)}>
                     Attiva
                   </button>
-                  <button type="button" className="pericolo" onClick={() => void chiudiAzione(a.id, 'butta')}>
+                  <button type="button" className="pericolo" onClick={() => void chiudiConAnnulla(a.id, 'butta')}>
                     Butta
                   </button>
                 </span>
@@ -521,7 +560,7 @@ function VistaPalude({
               <button type="button" onClick={() => onModifica(a, 'faro')}>
                 Modifica
               </button>
-              <button type="button" className="pericolo" onClick={() => void chiudiAzione(a.id, 'butta')}>
+              <button type="button" className="pericolo" onClick={() => void chiudiConAnnulla(a.id, 'butta')}>
                 Butta
               </button>
             </div>
@@ -585,5 +624,29 @@ function PromemoriaBackup({ ultimo }: { ultimo?: number }) {
         </button>
       </div>
     </section>
+  );
+}
+
+/** Le nuove schede dopo la prima del giorno: calma, una riga e il pulsante per la Tana. */
+function PaginaTranquilla({ dati, adesso, onApri }: { dati: Dati; adesso: number; onApri: () => void }) {
+  const azione = scegliAzioneDaRicordare(dati.azioni, adesso);
+  return (
+    <main className="tranquilla">
+      <div className="tranquilla-box">
+        <img src="/img/alligatore.webp" alt="" width={56} height={56} />
+        <div>
+          {azione ? (
+            <p>
+              Oggi tocca a: <strong>«{azione.faro}»</strong>
+            </p>
+          ) : (
+            <p className="muto">Niente in scadenza adesso. Buona navigazione.</p>
+          )}
+          <button type="button" className="collegamento" onClick={onApri}>
+            Apri la Tana
+          </button>
+        </div>
+      </div>
+    </main>
   );
 }
