@@ -78,6 +78,8 @@ Per vedere la Tana puoi anche cliccare l'icona dell'alligatore nella barra degli
 
 **Una volta al giorno.** La Tana completa compare alla **prima** nuova scheda di ogni giorno. Le nuove schede successive mostrano una **pagina tranquilla**: una riga con l'azione del momento e il link **Apri la Tana**. Cliccando una notifica, o "Apri la Tana" dal popup, la Tana si apre sempre completa. Se la preferisci sempre completa: Impostazioni → **Nuova scheda** → togli la spunta.
 
+**Sfondo.** La nuova scheda ha come sfondo un paesaggio preistorico al tramonto. Per metterne uno tuo: Impostazioni → **Sfondo della nuova scheda** → **Scegli un'immagine…** (JPG, PNG, WebP o GIF). L'immagine viene ridotta e resta solo nel tuo Firefox. Non entra nell'export JSON: se cambi computer, sceglila di nuovo. Per tornare al paesaggio: **Torna allo sfondo predefinito**.
+
 ### Far partire Firefox all'accensione del computer (consigliato)
 
 L'estensione funziona solo quando Firefox è aperto: con il computer acceso ma Firefox chiuso, i promemoria non arrivano. Per farlo partire da solo quando accendi Windows:
@@ -197,8 +199,8 @@ Nelle impostazioni puoi attivare un piccolo post-it, solo sui siti che scegli. F
 
 La logica (ritmo, fame, pianificazione, messaggi) sta in funzioni pure in `src/core/`, separate dalle API del browser, ed è coperta dai test in `tests/`.
 
-Le illustrazioni originali (icona e alligatore con il mantello) sono in `assets/`. Da lì derivano:
+Le illustrazioni originali (icona, alligatore con il mantello e paesaggio preistorico dello sfondo) sono in `assets/`. Da lì derivano:
 - le icone in `public/icon/` (16-128 px, con angoli arrotondati trasparenti);
-- le immagini dell'interfaccia in `public/img/`.
+- le immagini dell'interfaccia in `public/img/`, compreso lo sfondo predefinito `sfondo.webp`.
 
 Per rigenerarle dopo aver cambiato le illustrazioni (facoltativo): `pip install pillow`, poi `python scripts/genera-immagini.py`.

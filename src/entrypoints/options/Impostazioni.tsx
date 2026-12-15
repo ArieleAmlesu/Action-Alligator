@@ -6,7 +6,9 @@ import type { Finestra, Impostazioni as TipoImpostazioni } from '../../core/type
 import { salvaImpostazioni, sostituisciTuttiIDati } from '../../lib/operazioni';
 import { chiediPermessoSito, haPermessoSito, revocaPermessoSito } from '../../lib/postit';
 import { scaricaBackup } from '../../lib/backup';
+import { rimuoviSfondo, salvaSfondo, urlSfondo } from '../../lib/sfondo';
 import { leggiDati } from '../../lib/storage';
+import { useSfondo } from '../../ui/Sfondo';
 import { useDati } from '../../ui/useDati';
 
 export function Impostazioni() {
@@ -23,6 +25,7 @@ export function Impostazioni() {
       </p>
       <Orari impostazioni={dati.impostazioni} />
       <NuovaScheda attivo={dati.impostazioni.tanaUnaVoltaAlGiorno} />
+      <SfondoSezione />
       <PostIt impostazioni={dati.impostazioni} />
       <DatiSezione ultimoBackup={dati.stato.ultimoBackup} />
     </main>
@@ -210,6 +213,84 @@ function NuovaScheda({ attivo }: { attivo: boolean }) {
       <p className="muto piccolo" style={{ marginTop: 6 }}>
         Le nuove schede successive mostrano una pagina tranquilla con l'azione del momento e il pulsante "Apri la Tana".
         Togliendo la spunta, la Tana completa compare a ogni nuova scheda.
+      </p>
+    </section>
+  );
+}
+
+function SfondoSezione() {
+  const id = useId();
+  const { caricato, personale } = useSfondo();
+  const [esito, setEsito] = useState('');
+  const [inCorso, setInCorso] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function scegli(file: File | undefined) {
+    if (!file) return;
+    setInCorso(true);
+    setEsito('');
+    try {
+      await salvaSfondo(file);
+      setEsito('Sfondo cambiato: lo vedi alla prossima nuova scheda.');
+    } catch (e) {
+      setEsito(e instanceof Error ? e.message : 'Non sono riuscito a usare questa immagine.');
+    } finally {
+      setInCorso(false);
+    }
+  }
+
+  async function predefinito() {
+    await rimuoviSfondo();
+    setEsito('Tornato allo sfondo predefinito.');
+  }
+
+  return (
+    <section className="scheda" aria-labelledby={`${id}-titolo`}>
+      <h2 id={`${id}-titolo`}>Sfondo della nuova scheda</h2>
+      <div className="riga" style={{ alignItems: 'flex-start', gap: 16 }}>
+        {caricato && (
+          <img
+            src={urlSfondo(personale)}
+            alt={personale ? `Sfondo attuale: ${personale.nome}` : 'Sfondo attuale: quello predefinito'}
+            width={192}
+            height={108}
+            className="anteprima-sfondo"
+          />
+        )}
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <p className="piccolo" style={{ marginTop: 0 }}>
+            Attuale: <strong>{personale ? personale.nome || 'la tua immagine' : 'predefinito'}</strong>
+          </p>
+          <div className="riga">
+            <button type="button" onClick={() => fileRef.current?.click()} disabled={inCorso}>
+              {inCorso ? 'Sto preparando l\'immagine…' : 'Scegli un\'immagine…'}
+            </button>
+            {personale && (
+              <button type="button" onClick={() => void predefinito()}>
+                Torna allo sfondo predefinito
+              </button>
+            )}
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            hidden
+            tabIndex={-1}
+            aria-label="Immagine da usare come sfondo"
+            onChange={(e) => {
+              void scegli(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+          <p className="muto piccolo" style={{ marginTop: 6 }}>
+            JPG, PNG, WebP o GIF. L'immagine resta solo in questo Firefox e viene ridotta per non appesantire. Non è
+            inclusa nell'export JSON: se cambi computer, sceglila di nuovo.
+          </p>
+        </div>
+      </div>
+      <p className="muto piccolo messaggio-stato" role="status">
+        {esito}
       </p>
     </section>
   );
