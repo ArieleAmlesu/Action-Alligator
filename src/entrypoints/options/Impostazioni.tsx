@@ -64,14 +64,14 @@ function Orari({ impostazioni }: { impostazioni: TipoImpostazioni }) {
     <form className="scheda" onSubmit={salva} aria-labelledby={`${id}-titolo`}>
       <h2 id={`${id}-titolo`}>Quando può farsi sentire</h2>
 
-      <fieldset style={{ border: 'none', padding: 0, margin: '0 0 16px' }}>
-        <legend style={{ fontWeight: 600, marginBottom: 6 }}>Appuntamento fisso</legend>
+      <fieldset className="gruppo">
+        <legend>Appuntamento fisso</legend>
         <p className="muto piccolo">
           Ogni giorno a quest'ora ti ricorda l'azione del giorno. Se a quell'ora il computer è spento o non ci sei, arriva
           appena torni (entro 4 ore). Conta come uno dei promemoria del giorno.
         </p>
         <div className="riga">
-          <label className="riga" style={{ fontWeight: 400, margin: 0 }}>
+          <label className="scelta">
             <input
               type="checkbox"
               checked={bozza.appuntamento.attivo}
@@ -93,8 +93,8 @@ function Orari({ impostazioni }: { impostazioni: TipoImpostazioni }) {
         </div>
       </fieldset>
 
-      <fieldset style={{ border: 'none', padding: 0, margin: '0 0 16px' }}>
-        <legend style={{ fontWeight: 600, marginBottom: 6 }}>Orari attivi</legend>
+      <fieldset className="gruppo">
+        <legend>Orari attivi</legend>
         <p className="muto piccolo">I promemoria casuali arrivano solo in questa fascia.</p>
         <div className="riga">
           <label htmlFor={`${id}-da`} style={{ margin: 0 }}>
@@ -120,8 +120,8 @@ function Orari({ impostazioni }: { impostazioni: TipoImpostazioni }) {
         </div>
       </fieldset>
 
-      <fieldset style={{ border: 'none', padding: 0, margin: '0 0 16px' }}>
-        <legend style={{ fontWeight: 600, marginBottom: 6 }}>Finestre di silenzio</legend>
+      <fieldset className="gruppo">
+        <legend>Finestre di silenzio</legend>
         <p className="muto piccolo">Mai notifiche in queste fasce. Possono scavalcare la mezzanotte (es. 22:30 → 07:30).</p>
         <ul className="pulita">
           {bozza.finestreSilenzio.map((f, i) => (
@@ -154,8 +154,8 @@ function Orari({ impostazioni }: { impostazioni: TipoImpostazioni }) {
         </button>
       </fieldset>
 
-      <fieldset style={{ border: 'none', padding: 0, margin: '0 0 16px' }}>
-        <legend style={{ fontWeight: 600, marginBottom: 6 }}>"La faccio alle…"</legend>
+      <fieldset className="gruppo">
+        <legend>"La faccio alle…"</legend>
         <div className="riga">
           <label htmlFor={`${id}-sera`} style={{ margin: 0 }}>
             Stasera alle
@@ -206,7 +206,7 @@ function NuovaScheda({ attivo }: { attivo: boolean }) {
   return (
     <section className="scheda" aria-labelledby={`${id}-titolo`}>
       <h2 id={`${id}-titolo`}>Nuova scheda</h2>
-      <label className="riga" style={{ fontWeight: 400 }}>
+      <label className="scelta">
         <input type="checkbox" checked={attivo} onChange={(e) => void cambia(e.target.checked)} />
         Mostra la Tana completa solo alla prima nuova scheda del giorno
       </label>
@@ -358,7 +358,7 @@ function PostIt({ impostazioni }: { impostazioni: TipoImpostazioni }) {
         Un riquadro piccolo nell'angolo in basso a sinistra, con l'azione del momento. Si chiude con un clic, sparisce a
         schermo intero e non ferma mai i video. L'estensione chiede il permesso solo per i siti che aggiungi qui.
       </p>
-      <label className="riga" style={{ fontWeight: 400 }}>
+      <label className="scelta">
         <input type="checkbox" checked={attivo} onChange={(e) => void salvaPostit({ attivo: e.target.checked, siti })} />
         Mostra il post-it sui siti scelti
       </label>

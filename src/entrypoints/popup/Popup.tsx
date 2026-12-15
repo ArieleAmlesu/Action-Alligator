@@ -8,7 +8,7 @@ import { useAdesso, useDati } from '../../ui/useDati';
 export function Popup() {
   const dati = useDati();
   const adesso = useAdesso();
-  if (!dati) return <main style={{ width: 360, minHeight: 200 }} aria-busy="true" />;
+  if (!dati) return <main className="popup" style={{ minHeight: 200 }} aria-busy="true" />;
 
   const fino = dati.stato.silenzioFino && dati.stato.silenzioFino > adesso ? dati.stato.silenzioFino : undefined;
 
@@ -17,20 +17,22 @@ export function Popup() {
     window.close();
   }
 
+  const u = umore(dati.stato.fame);
+
   return (
-    <main style={{ width: 360, padding: 14 }}>
-      <div className="riga" style={{ marginBottom: 10 }}>
-        <img src="/img/alligatore.webp" alt="" width={40} height={40} style={{ borderRadius: 10 }} />
-        <div style={{ flex: 1 }}>
-          <h1 style={{ fontSize: '1.15rem', margin: 0 }}>Action Alligator</h1>
-          <span className={`umore umore-${umore(dati.stato.fame)}`}>{ETICHETTE_UMORE[umore(dati.stato.fame)]}</span>
+    <main className="popup">
+      <header className="popup-testata">
+        <img src="/img/alligatore.webp" alt="" width={44} height={44} />
+        <div className="popup-titolo">
+          <h1>Action Alligator</h1>
+          <span className={`umore umore-${u}`}>{ETICHETTE_UMORE[u]}</span>
         </div>
         <button type="button" onClick={() => void apriTana()}>
           Apri la Tana
         </button>
-      </div>
+      </header>
 
-      <section className="scheda" style={{ padding: 12 }} aria-labelledby="titolo-silenzio">
+      <section className="scheda" aria-labelledby="titolo-silenzio">
         <h2 id="titolo-silenzio" className="sr-only">
           Silenzio
         </h2>
@@ -44,16 +46,18 @@ export function Popup() {
             </button>
           </div>
         ) : (
-          <div className="riga" style={{ justifyContent: 'space-between' }}>
-            <span className="muto piccolo">Niente notifiche per {MINUTI_SILENZIO} minuti, senza penalità.</span>
-            <button type="button" className="primario" onClick={() => void silenzio()}>
-              Silenzio
+          <>
+            <button type="button" className="primario largo" onClick={() => void silenzio()}>
+              Silenzio per {MINUTI_SILENZIO} minuti
             </button>
-          </div>
+            <p className="muto piccolo" style={{ margin: 'var(--s-2) 0 0' }}>
+              Nessuna notifica e nessuna penalità.
+            </p>
+          </>
         )}
       </section>
 
-      <section className="scheda" style={{ padding: 12, marginBottom: 0 }} aria-labelledby="titolo-aggiunta">
+      <section className="scheda" style={{ marginBottom: 0 }} aria-labelledby="titolo-aggiunta">
         <h2 id="titolo-aggiunta">Aggiunta veloce</h2>
         <AggiuntaVeloce fonti={dati.fonti} compatta />
       </section>

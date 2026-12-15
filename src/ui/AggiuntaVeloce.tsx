@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { Fonte, TipoAzione, TipoFonte } from '../core/types';
 import { aggiungiAzione } from '../lib/operazioni';
 
@@ -10,9 +10,28 @@ const TIPI_FONTE: { valore: TipoFonte; nome: string }[] = [
   { valore: 'altro', nome: 'Altro' },
 ];
 
-/** Aggiunta veloce: fonte, quando, farò, versione da 2 minuti, tipo. */
-export function AggiuntaVeloce({ fonti, compatta = false }: { fonti: Fonte[]; compatta?: boolean }) {
+/**
+ * Aggiunta veloce: fonte, quando, farò, versione da 2 minuti, tipo.
+ * Con `richiudibile` il modulo sta chiuso dietro il pulsante "+ Nuova azione"
+ * e si richiude dopo il salvataggio; `apertaAllInizio` lo apre subito (per
+ * esempio quando non hai ancora azioni).
+ */
+export function AggiuntaVeloce({
+  fonti,
+  compatta = false,
+  richiudibile = false,
+  apertaAllInizio = false,
+}: {
+  fonti: Fonte[];
+  compatta?: boolean;
+  richiudibile?: boolean;
+  apertaAllInizio?: boolean;
+}) {
   const id = useId();
+  const [aperta, setAperta] = useState(!richiudibile || apertaAllInizio);
+  const [apertaDaClic, setApertaDaClic] = useState(false);
+  const primoCampo = useRef<HTMLInputElement>(null);
+  const pulsanteApri = useRef<HTMLButtonElement>(null);
   const [fonteTitolo, setFonteTitolo] = useState('');
   const [fonteTipo, setFonteTipo] = useState<TipoFonte>('libro');
   const [quando, setQuando] = useState('');
@@ -21,6 +40,23 @@ export function AggiuntaVeloce({ fonti, compatta = false }: { fonti: Fonte[]; co
   const [tipo, setTipo] = useState<TipoAzione>('ricorrente');
   const [esito, setEsito] = useState('');
   const [inCorso, setInCorso] = useState(false);
+
+  // Aperta con un clic: il cursore va sul primo campo.
+  useEffect(() => {
+    if (aperta && apertaDaClic) primoCampo.current?.focus();
+  }, [aperta, apertaDaClic]);
+
+  function apri() {
+    setEsito('');
+    setApertaDaClic(true);
+    setAperta(true);
+  }
+
+  function chiudi() {
+    setAperta(false);
+    setApertaDaClic(false);
+    requestAnimationFrame(() => pulsanteApri.current?.focus());
+  }
 
   const fonteEsistente = fonti.some((f) => f.titolo.toLowerCase() === fonteTitolo.trim().toLowerCase());
 
@@ -38,6 +74,7 @@ export function AggiuntaVeloce({ fonti, compatta = false }: { fonti: Fonte[]; co
       setQuando('');
       setFaro('');
       setVersione2min('');
+      if (richiudibile) chiudi();
     } catch {
       setEsito('Non sono riuscito a salvarla. Riprova.');
     } finally {
@@ -45,14 +82,36 @@ export function AggiuntaVeloce({ fonti, compatta = false }: { fonti: Fonte[]; co
     }
   }
 
+  if (richiudibile && !aperta) {
+    return (
+      <div>
+        <button ref={pulsanteApri} type="button" className="primario largo" aria-expanded={false} onClick={apri}>
+          + Nuova azione
+        </button>
+        <p className="muto piccolo messaggio-stato" role="status">
+          {esito}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={invia} aria-label="Aggiunta veloce">
+      {richiudibile && (
+        <div className="riga" style={{ justifyContent: 'space-between', marginBottom: 'var(--s-2)' }}>
+          <h3 style={{ margin: 0 }}>Nuova azione</h3>
+          <button type="button" className="collegamento" aria-expanded={true} onClick={chiudi}>
+            Chiudi
+          </button>
+        </div>
+      )}
       <div className={compatta ? '' : 'griglia-2'}>
         <div className="campo">
           <label htmlFor={`${id}-fonte`}>
             Fonte <span className="aiuto">(facoltativa: libro, video, corso…)</span>
           </label>
           <input
+            ref={primoCampo}
             id={`${id}-fonte`}
             list={`${id}-fonti`}
             value={fonteTitolo}
@@ -109,14 +168,14 @@ export function AggiuntaVeloce({ fonti, compatta = false }: { fonti: Fonte[]; co
           required
         />
       </div>
-      <fieldset className="campo" style={{ border: 'none', padding: 0, margin: '0 0 10px' }}>
+      <fieldset className="campo" style={{ border: 'none', padding: 0, margin: '0 0 var(--s-3)' }}>
         <legend className="sr-only">Tipo di azione</legend>
-        <div className="riga">
-          <label className="riga" style={{ fontWeight: 400 }}>
+        <div className="riga" style={{ gap: 'var(--s-4)' }}>
+          <label className="scelta">
             <input type="radio" name={`${id}-tipo`} checked={tipo === 'ricorrente'} onChange={() => setTipo('ricorrente')} />
             Ricorrente
           </label>
-          <label className="riga" style={{ fontWeight: 400 }}>
+          <label className="scelta">
             <input type="radio" name={`${id}-tipo`} checked={tipo === 'singola'} onChange={() => setTipo('singola')} />
             Una volta sola
           </label>
