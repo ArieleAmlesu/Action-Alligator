@@ -78,8 +78,11 @@ export function annotaScadenzeOggi(stato: StatoAlligatore, azioni: Azione[], ade
   return { ...stato, giorniInScadenza: [...stato.giorniInScadenza, oggi].slice(-GIORNI_MEMORIA) };
 }
 
+/** Fame in più per ogni giorno a digiuno (azioni in scadenza e nessuna Fatta). */
+export const FAME_PER_GIORNO_DIGIUNO = 2;
+
 /**
- * +1 per ogni giorno passato (fino a ieri, non ancora valutato) in cui c'era
+ * +2 per ogni giorno passato (fino a ieri, non ancora valutato) in cui c'era
  * almeno un'azione in scadenza e nessuna Fatta.
  *
  * Contano solo i giorni annotati mentre Firefox era aperto: se il computer è
@@ -108,7 +111,7 @@ export function valutaGiorniPassati(
 
   return {
     ...stato,
-    fame: limitaFame(stato.fame + digiuno),
+    fame: limitaFame(stato.fame + digiuno * FAME_PER_GIORNO_DIGIUNO),
     ultimoGiornoValutato: chiaveIeri,
     giorniInScadenza: stato.giorniInScadenza.filter((k) => k >= chiaveGiorno(aggiungiGiorni(oggi, -GIORNI_MEMORIA))),
   };

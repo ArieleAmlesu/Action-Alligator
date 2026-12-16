@@ -145,7 +145,7 @@ Parte da 4 e va da 0 a 10:
 
 | Cosa succede | Fame |
 |---|---|
-| Un giorno con azioni in scadenza e nessuna Fatta (solo se quel giorno hai aperto Firefox: i giorni a computer spento non contano) | +1 |
+| Un giorno con azioni in scadenza e nessuna Fatta (solo se quel giorno hai aperto Firefox: i giorni a computer spento non contano) | +2 |
 | Ogni 2 promemoria ignorati | +1 |
 | Non ancora | +0,5 |
 | Fatta | −3 |
