@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw
 RADICE = Path(__file__).resolve().parent.parent
 ICONA = RADICE / 'assets' / 'icona-sorgente.webp'
 ILLUSTRAZIONE = RADICE / 'assets' / 'illustrazione-sorgente.webp'
+SFONDO = RADICE / 'assets' / 'sfondo-sorgente.webp'
 
 
 def arrotonda(im: Image.Image, raggio=0.178) -> Image.Image:
@@ -43,7 +44,13 @@ def main() -> None:
     g = eroe.width / 941
     eroe = eroe.crop((0, int(260 * g), eroe.width, int(1500 * g)))
     eroe.resize((600, round(eroe.height * 600 / eroe.width)), Image.LANCZOS).save(img / 'eroe.webp', quality=80, method=6)
+    genera_sfondo()
     print('Immagini generate in public/icon e public/img')
+
+
+def genera_sfondo() -> None:
+    """Sfondo predefinito della nuova scheda: stessa misura, WebP più leggero."""
+    Image.open(SFONDO).convert('RGB').save(RADICE / 'public' / 'img' / 'sfondo.webp', quality=78, method=6)
 
 
 if __name__ == '__main__':

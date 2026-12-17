@@ -6,3 +6,4 @@ coverage
 *.log
 web-ext-artifacts
 scripts/out
+__pycache__

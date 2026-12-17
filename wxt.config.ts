@@ -23,7 +23,7 @@ export default defineConfig({
     browser_specific_settings: {
       gecko: {
         id: 'action-alligator@ariel.local',
-        strict_min_version: '128.0',
+        strict_min_version: '142.0',
         // L'estensione non raccoglie né trasmette alcun dato.
         data_collection_permissions: { required: ['none'] },
       },

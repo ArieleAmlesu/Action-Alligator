@@ -61,6 +61,8 @@ export interface Impostazioni {
   orariFaccioAlle: { stasera: Orario; domani: Orario };
   /** Appuntamento fisso: ogni giorno a quest'ora arriva il promemoria del giorno */
   appuntamento: { attivo: boolean; ora: Orario };
+  /** La Tana completa compare solo alla prima nuova scheda del giorno */
+  tanaUnaVoltaAlGiorno: boolean;
 }
 
 export interface StatoAlligatore {
@@ -80,6 +82,8 @@ export interface StatoAlligatore {
   ultimoBackup?: number;
   /** Fino a quando (ms) non riproporre il promemoria di backup */
   backupRimandatoFino?: number;
+  /** Giorno (AAAA-MM-GG) in cui la Tana completa è già stata mostrata */
+  tanaVistaIl?: string;
 }
 
 export const MAX_ATTIVE = 3;
@@ -90,6 +94,7 @@ export const IMPOSTAZIONI_PREDEFINITE: Impostazioni = {
   postit: { attivo: false, siti: [] },
   orariFaccioAlle: { stasera: '20:30', domani: '09:00' },
   appuntamento: { attivo: true, ora: '18:00' },
+  tanaUnaVoltaAlGiorno: true,
 };
 
 export const STATO_INIZIALE: StatoAlligatore = {

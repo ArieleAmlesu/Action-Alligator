@@ -1,7 +1,7 @@
 // Calcolo della fame dell'alligatore (regola 7). Funzioni pure.
 
 import type { Azione, Evento, StatoAlligatore, TipoEvento } from './types';
-import { aggiungiGiorni, chiaveGiorno, daChiaveGiorno, inizioGiorno } from './time';
+import { aggiungiGiorni, chiaveGiorno, inizioGiorno } from './time';
 
 export const FAME_MIN = 0;
 export const FAME_MAX = 10;
@@ -78,17 +78,20 @@ export function annotaScadenzeOggi(stato: StatoAlligatore, azioni: Azione[], ade
   return { ...stato, giorniInScadenza: [...stato.giorniInScadenza, oggi].slice(-GIORNI_MEMORIA) };
 }
 
+/** Fame in più per ogni giorno a digiuno (azioni in scadenza e nessuna Fatta). */
+export const FAME_PER_GIORNO_DIGIUNO = 2;
+
 /**
- * +1 per ogni giorno passato (fino a ieri, non ancora valutato) in cui c'era
+ * +2 per ogni giorno passato (fino a ieri, non ancora valutato) in cui c'era
  * almeno un'azione in scadenza e nessuna Fatta.
  *
- * Un giorno era "in scadenza" se è stato annotato mentre il browser era aperto,
- * oppure se un'azione ancora in attesa era già scaduta quel giorno (es. il PC è
- * rimasto spento: l'azione è ancora lì che aspetta).
+ * Contano solo i giorni annotati mentre Firefox era aperto: se il computer è
+ * rimasto spento (vacanza, malattia, weekend), l'alligatore non ingrassa di
+ * fame. Niente sensi di colpa per i giorni in cui non c'eri.
  */
 export function valutaGiorniPassati(
   stato: StatoAlligatore,
-  azioni: Azione[],
+  _azioni: Azione[],
   eventi: Evento[],
   adesso: number,
 ): StatoAlligatore {
@@ -103,28 +106,12 @@ export function valutaGiorniPassati(
   if (stato.ultimoGiornoValutato >= chiaveIeri) return stato;
 
   const giorniFatta = new Set(eventi.filter((e) => e.tipo === 'fatta').map((e) => chiaveGiorno(e.momento)));
-  const annotati = new Set(stato.giorniInScadenza);
-  const inAttesa = azioni.filter(
-    (a) => (a.stato === 'attiva' || a.stato === 'abitudine') && !a.inAttesaAbitudine,
-  );
-
-  let giorno = aggiungiGiorni(daChiaveGiorno(stato.ultimoGiornoValutato), 1);
-  // Non più di 30 giorni indietro: oltre non ha senso accumulare.
-  const limite = aggiungiGiorni(oggi, -30);
-  if (giorno < limite) giorno = limite;
-
-  let fame = stato.fame;
-  while (giorno <= ieri) {
-    const chiave = chiaveGiorno(giorno);
-    const fine = aggiungiGiorni(giorno, 1);
-    const inScadenza = annotati.has(chiave) || inAttesa.some((a) => a.prossimaComparsa < fine);
-    if (inScadenza && !giorniFatta.has(chiave)) fame += 1;
-    giorno = aggiungiGiorni(giorno, 1);
-  }
+  const daValutare = stato.giorniInScadenza.filter((k) => k > stato.ultimoGiornoValutato! && k <= chiaveIeri);
+  const digiuno = daValutare.filter((k) => !giorniFatta.has(k)).length;
 
   return {
     ...stato,
-    fame: limitaFame(fame),
+    fame: limitaFame(stato.fame + digiuno * FAME_PER_GIORNO_DIGIUNO),
     ultimoGiornoValutato: chiaveIeri,
     giorniInScadenza: stato.giorniInScadenza.filter((k) => k >= chiaveGiorno(aggiungiGiorni(oggi, -GIORNI_MEMORIA))),
   };

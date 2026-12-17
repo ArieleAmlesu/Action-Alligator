@@ -173,3 +173,58 @@ describe('appuntamento delle 18', () => {
     expect(await notifiche()).toBe(1);
   });
 });
+
+describe('Annulla', () => {
+  it('Fatta → Annulla rimette azione, fame ed eventi com\'erano', async () => {
+    const { annulla } = await import('../src/lib/operazioni');
+    const azione = await nuovaAzione();
+    const prima = await leggiDati();
+    const r = await fatta(azione.id);
+    expect((await leggiDati()).stato.fame).toBe(1);
+    await annulla(r.ricevuta);
+    const dopo = await leggiDati();
+    expect(dopo.azioni).toEqual(prima.azioni);
+    expect(dopo.stato.fame).toBe(prima.stato.fame);
+    expect(dopo.eventi).toEqual([]);
+  });
+
+  it('Butta → Annulla recupera l\'azione', async () => {
+    const { annulla, chiudiAzione } = await import('../src/lib/operazioni');
+    const azione = await nuovaAzione();
+    const r = await chiudiAzione(azione.id, 'butta');
+    expect((await leggiDati()).azioni[0]!.stato).toBe('scartata');
+    await annulla(r);
+    expect((await leggiDati()).azioni[0]!.stato).toBe('attiva');
+  });
+
+  it('Non ancora → Annulla toglie il rinvio e il mezzo punto di fame', async () => {
+    const { annulla, nonAncora } = await import('../src/lib/operazioni');
+    const azione = await nuovaAzione();
+    const r = await nonAncora(azione.id);
+    expect((await leggiDati()).stato.fame).toBe(4.5);
+    await annulla(r.ricevuta);
+    const dati = await leggiDati();
+    expect(dati.stato.fame).toBe(4);
+    expect(dati.azioni[0]!.nonAncoraDiFila).toBe(0);
+    expect(dati.eventi).toEqual([]);
+  });
+
+  it('se l\'azione aveva un promemoria a un\'ora precisa, Annulla lo ripristina', async () => {
+    const { annulla, faccioAlle } = await import('../src/lib/operazioni');
+    const azione = await nuovaAzione();
+    const quando = await faccioAlle(azione.id, 'stasera');
+    const r = await fatta(azione.id);
+    expect(await fakeBrowser.alarms.get(`promemoria:${azione.id}`)).toBeUndefined();
+    await annulla(r.ricevuta);
+    expect((await fakeBrowser.alarms.get(`promemoria:${azione.id}`))?.scheduledTime).toBe(quando);
+  });
+});
+
+describe('Tana una volta al giorno', () => {
+  it('segna il giorno in cui la Tana completa è stata vista', async () => {
+    const { segnaTanaVista } = await import('../src/lib/operazioni');
+    await segnaTanaVista();
+    expect((await leggiDati()).stato.tanaVistaIl).toBe('2026-11-02');
+    expect((await leggiDati()).impostazioni.tanaUnaVoltaAlGiorno).toBe(true);
+  });
+});

@@ -14,7 +14,7 @@ Installa questi tre programmi su Windows:
 
 1. **Node.js LTS**: <https://nodejs.org> → pulsante "LTS" → installa con le opzioni predefinite.
 2. **Git**: <https://git-scm.com/download/win> → installa con le opzioni predefinite.
-3. **Firefox** (versione 128 o più recente).
+3. **Firefox** (versione 142 o più recente).
 
 Per controllare che siano installati, apri il **Prompt dei comandi** (tasto Windows, scrivi `cmd`, Invio) e scrivi:
 
@@ -76,6 +76,10 @@ Action Alligator sostituisce la pagina della nuova scheda con **la Tana**. La pr
 
 Per vedere la Tana puoi anche cliccare l'icona dell'alligatore nella barra degli strumenti → **Apri la Tana**.
 
+**Una volta al giorno.** La Tana completa compare alla **prima** nuova scheda di ogni giorno. Le nuove schede successive mostrano una **pagina tranquilla**: una riga con l'azione del momento e il link **Apri la Tana**. Cliccando una notifica, o "Apri la Tana" dal popup, la Tana si apre sempre completa. Se la preferisci sempre completa: Impostazioni → **Nuova scheda** → togli la spunta.
+
+**Sfondo.** La nuova scheda ha come sfondo un paesaggio preistorico al tramonto. Per metterne uno tuo: Impostazioni → **Sfondo della nuova scheda** → **Scegli un'immagine…** (JPG, PNG, WebP o GIF). L'immagine viene ridotta e resta solo nel tuo Firefox. Non entra nell'export JSON: se cambi computer, sceglila di nuovo. Per tornare al paesaggio: **Torna allo sfondo predefinito**.
+
 ### Far partire Firefox all'accensione del computer (consigliato)
 
 L'estensione funziona solo quando Firefox è aperto: con il computer acceso ma Firefox chiuso, i promemoria non arrivano. Per farlo partire da solo quando accendi Windows:
@@ -97,20 +101,24 @@ Per toglierlo, cancella il collegamento da quella cartella.
 
 ## 5. Aggiornamenti
 
-1. **Esporta i tuoi dati**: Tana → **Impostazioni** → **Esporta JSON**. Conserva il file.
-2. Nel Prompt dei comandi, dentro la cartella del progetto:
+### Se ti mando io i file pronti (il modo più semplice)
+Ricevi due file: `action-alligator-<versione>-firefox.zip` e `action-alligator-<versione>-sources.zip`.
+
+1. **Esporta i tuoi dati** per sicurezza: Tana → **Impostazioni** → **Esporta JSON**.
+2. Vai su <https://addons.mozilla.org/developers> → **My Add-ons** → **Action Alligator**.
+3. Clicca **Upload New Version** (Carica nuova versione) → scegli **On your own** (distribuzione autonoma) → carica lo zip `-firefox.zip` → spunta solo **Firefox** → **Continue**.
+4. Alla domanda sul codice sorgente rispondi **Yes** e carica lo zip `-sources.zip` → **Continue** → **Submit Version**.
+5. Quando la versione risulta firmata (**Approved**), scarica il file `.xpi` e trascinalo in Firefox: si installa **sopra** la vecchia. I dati restano, perché l'ID dell'estensione è sempre lo stesso (`action-alligator@ariel.local`).
+6. Se qualcosa è andato storto con i dati: Impostazioni → **Importa JSON** → scegli il file esportato al punto 1.
+
+### Se costruisci tu i file
+1. Nel Prompt dei comandi, dentro la cartella del progetto:
    ```
    git pull
    npm install
    ```
-3. Apri `package.json` con un editor di testo e **alza il numero di versione**, per esempio da `"version": "0.1.0"` a `"version": "0.1.1"`. Mozilla rifiuta una versione già usata.
-4. Crea i nuovi zip:
-   ```
-   npm run zip
-   ```
-5. Su <https://addons.mozilla.org/developers> → **I miei componenti aggiuntivi** → Action Alligator → **Carica nuova versione** → di nuovo "Distribuzione autonoma" → carica il nuovo zip (e il nuovo zip dei sorgenti se lo chiede).
-6. Scarica il nuovo `.xpi` firmato e trascinalo in Firefox: si installa **sopra** il vecchio. I dati restano, perché l'ID dell'estensione è sempre lo stesso (`action-alligator@ariel.local`).
-7. Se qualcosa è andato storto con i dati: Impostazioni → **Importa JSON** → scegli il file esportato al punto 1.
+2. Apri `package.json` con un editor di testo e **alza il numero di versione** (per esempio da `"0.2.0"` a `"0.2.1"`): Mozilla rifiuta una versione già usata.
+3. Crea i due zip con `npm run zip` (finiscono nella cartella `.output`), poi segui i passi 2-6 qui sopra.
 
 ---
 
@@ -129,6 +137,7 @@ Ogni azione ha: **quando** (il momento), **farò** (l'azione), una **versione da
 - **Più tardi**: torna fra 2 ore.
 - **La faccio alle…**: tra 30 minuti, stasera o domani (orari modificabili nelle impostazioni). Crea un promemoria a quell'ora.
 - **La domenica** la Tana ti propone una revisione di 5 minuti.
+- **Annulla**: dopo Fatta, Non ancora, Butta, Chiudi o In Palude compare per 8 secondi un messaggio in basso con il pulsante **Annulla**, che rimette tutto com'era (azione, fame e storico).
 
 ### La fame dell'alligatore
 
@@ -136,7 +145,7 @@ Parte da 4 e va da 0 a 10:
 
 | Cosa succede | Fame |
 |---|---|
-| Un giorno con azioni in scadenza e nessuna Fatta | +1 |
+| Un giorno con azioni in scadenza e nessuna Fatta (solo se quel giorno hai aperto Firefox: i giorni a computer spento non contano) | +2 |
 | Ogni 2 promemoria ignorati | +1 |
 | Non ancora | +0,5 |
 | Fatta | −3 |
@@ -154,6 +163,15 @@ Gli stati sono: **Sazio** (0-2), **Vigile** (3-5), **Affamato** (6-8) e **Feroce
 - Le notifiche di Firefox non hanno pulsanti: **clicca la notifica** e si apre la Tana con l'azione evidenziata.
 - Una notifica chiusa, o non cliccata entro 30 minuti, conta come ignorata.
 
+### Fonti
+
+Dalla Tana, pulsante **Fonti** nella colonna di destra. Per ogni libro, corso, video o esperienza vedi:
+- quante azioni ne sono nate;
+- quante volte le hai fatte;
+- quante sono diventate abitudini, quante sono concluse, attive, in Palude o buttate.
+
+Le fonti sono ordinate per quante volte hai messo in pratica le loro azioni. In cima compare **la fonte che ti ha cambiato di più**. Ti aiuta a scegliere cosa leggere o guardare dopo.
+
 ### Copia dei dati
 
 Se passano 2 settimane senza che tu abbia salvato una copia, la Tana te lo ricorda con un riquadro: **Salva una copia adesso** oppure **Più tardi** (te lo ripropone dopo 3 giorni).
@@ -166,6 +184,7 @@ Nelle impostazioni puoi attivare un piccolo post-it, solo sui siti che scegli. F
 
 - Tutti i dati restano in `browser.storage.local`, sul tuo computer.
 - Nessun server, nessuna analytics, nessun codice remoto.
+- Anche il carattere dei titoli (**Zilla Slab**, di Mozilla, licenza OFL) è incluso nell'estensione: non viene scaricato da internet.
 - Nella build di produzione una Content Security Policy (`connect-src 'none'`) impedisce alle pagine dell'estensione qualsiasi richiesta di rete, anche per errore.
 - Permessi:
 
@@ -190,8 +209,10 @@ Nelle impostazioni puoi attivare un piccolo post-it, solo sui siti che scegli. F
 
 La logica (ritmo, fame, pianificazione, messaggi) sta in funzioni pure in `src/core/`, separate dalle API del browser, ed è coperta dai test in `tests/`.
 
-Le illustrazioni originali (icona e alligatore con il mantello) sono in `assets/`. Da lì derivano:
+Le illustrazioni originali (icona, alligatore con il mantello e paesaggio preistorico dello sfondo) sono in `assets/`. Da lì derivano:
 - le icone in `public/icon/` (16-128 px, con angoli arrotondati trasparenti);
-- le immagini dell'interfaccia in `public/img/`.
+- le immagini dell'interfaccia in `public/img/`, compreso lo sfondo predefinito `sfondo.webp`.
 
 Per rigenerarle dopo aver cambiato le illustrazioni (facoltativo): `pip install pillow`, poi `python scripts/genera-immagini.py`.
+
+Lo stile sta in `src/ui/style.css`: colori, caratteri (Zilla Slab per i titoli, quello di sistema per il testo), spaziature e angoli sono variabili CSS in cima al file. La nuova scheda è un "diorama da museo": il paesaggio fa da scena e i riquadri da didascalie.

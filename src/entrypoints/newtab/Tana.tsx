@@ -5,7 +5,7 @@ import type { Dati } from '../../core/io';
 import { componiMessaggio, STATO_SENZA_AZIONE } from '../../core/messages';
 import { inScadenza, SOGLIA_NON_ANCORA, type SceltaFaccioAlle } from '../../core/rhythm';
 import { scegliAzioneDaRicordare } from '../../core/scheduler';
-import { numeriSettimana, proponiRevisione, serveBackup } from '../../core/stats';
+import { modoNuovaScheda, numeriSettimana, proponiRevisione, serveBackup, type ModoNuovaScheda } from '../../core/stats';
 import type { Azione, Fonte } from '../../core/types';
 import {
   attivaAzione,
@@ -16,19 +16,34 @@ import {
   piuTardi,
   rispondiDomandaAbitudine,
   segnaRevisioneFatta,
+  segnaTanaVista,
+  type Chiusura,
   terminaSilenzio,
 } from '../../lib/operazioni';
 import { rimandaBackup, scaricaBackup } from '../../lib/backup';
 import { AggiuntaVeloce } from '../../ui/AggiuntaVeloce';
+import { BarraAnnulla, offriAnnulla } from '../../ui/Annulla';
 import { ModificaAzione, ScegliQualeChiudere, type CampoDaModificare } from '../../ui/Dialoghi';
 import { formattaOra, formattaQuando, minutiRimasti } from '../../ui/format';
 import { useAdesso, useDati } from '../../ui/useDati';
+import { VistaFonti } from './VistaFonti';
 
-type Vista = 'tana' | 'palude' | 'pancia';
+type Vista = 'tana' | 'palude' | 'pancia' | 'fonti';
+
+const TESTO_CHIUSURA: Record<Chiusura, string> = {
+  butta: 'Buttata.',
+  palude: 'Rimessa nella Palude.',
+  chiudi: 'Chiusa: è nella Pancia.',
+};
+
+/** Chiude un'azione e offre "Annulla" per qualche secondo. */
+async function chiudiConAnnulla(id: string, come: Chiusura) {
+  offriAnnulla(await chiudiAzione(id, come), TESTO_CHIUSURA[come]);
+}
 
 function vistaDaHash(): Vista {
   const h = location.hash.replace('#', '');
-  return h === 'palude' || h === 'pancia' ? h : 'tana';
+  return h === 'palude' || h === 'pancia' || h === 'fonti' ? h : 'tana';
 }
 
 export function Tana() {
@@ -38,6 +53,21 @@ export function Tana() {
   const [evidenziata] = useState(() => new URLSearchParams(location.search).get('azione'));
   const [modifica, setModifica] = useState<{ azione: Azione; focus: CampoDaModificare } | null>(null);
   const [daAttivare, setDaAttivare] = useState<string | null>(null);
+  const [modo, setModo] = useState<ModoNuovaScheda | null>(null);
+
+  // Al caricamento: Tana completa alla prima nuova scheda del giorno, poi pagina tranquilla.
+  useEffect(() => {
+    if (!dati || modo !== null) return;
+    const m = modoNuovaScheda({
+      tanaVistaIl: dati.stato.tanaVistaIl,
+      unaVoltaAlGiorno: dati.impostazioni.tanaUnaVoltaAlGiorno,
+      adesso: Date.now(),
+      cerca: location.search,
+      hash: location.hash,
+    });
+    setModo(m);
+    if (m === 'completa') void segnaTanaVista();
+  }, [dati, modo]);
 
   useEffect(() => {
     const f = () => setVista(vistaDaHash());
@@ -51,7 +81,8 @@ export function Tana() {
     document.getElementById(`azione-${evidenziata}`)?.focus();
   }, [dati !== null, evidenziata]);
 
-  if (!dati) return <main className="contenitore" aria-busy="true" />;
+  if (!dati || modo === null) return <main className="contenitore" aria-busy="true" />;
+  if (modo === 'tranquilla') return <PaginaTranquilla dati={dati} adesso={adesso} onApri={() => setModo('completa')} />;
 
   const attive = dati.azioni.filter((a) => a.stato === 'attiva');
 
@@ -63,7 +94,7 @@ export function Tana() {
   const apriModifica = (azione: Azione, focus: CampoDaModificare) => setModifica({ azione, focus });
 
   return (
-    <main className="contenitore">
+    <main className="contenitore larga">
       <Intestazione dati={dati} adesso={adesso} vista={vista} />
 
       {vista === 'tana' && (
@@ -75,9 +106,23 @@ export function Tana() {
           onAttiva={attivaConControllo}
         />
       )}
-      {vista === 'palude' && <VistaPalude dati={dati} onAttiva={attivaConControllo} onModifica={apriModifica} />}
-      {vista === 'pancia' && <VistaPancia dati={dati} />}
+      {vista === 'palude' && (
+        <div className="colonna-stretta">
+          <VistaPalude dati={dati} onAttiva={attivaConControllo} onModifica={apriModifica} />
+        </div>
+      )}
+      {vista === 'pancia' && (
+        <div className="colonna-stretta">
+          <VistaPancia dati={dati} />
+        </div>
+      )}
+      {vista === 'fonti' && (
+        <div className="colonna-stretta">
+          <VistaFonti dati={dati} />
+        </div>
+      )}
 
+      <BarraAnnulla />
       <ModificaAzione azione={modifica?.azione ?? null} focus={modifica?.focus} onChiudi={() => setModifica(null)} />
       <ScegliQualeChiudere
         aperto={daAttivare !== null}
@@ -145,13 +190,8 @@ function Intestazione({ dati, adesso, vista }: { dati: Dati; adesso: number; vis
 
 function BarraFame({ fame, umore: u }: { fame: number; umore: Umore }) {
   return (
-    <div>
-      <div className="riga piccolo" style={{ justifyContent: 'space-between', marginBottom: 4 }}>
-        <span>
-          Umore: <span className={`umore umore-${u}`}>{ETICHETTE_UMORE[u]}</span>
-        </span>
-        <span>Fame {String(fame).replace('.', ',')}/10</span>
-      </div>
+    <div className="fame">
+      <span className={`umore umore-${u}`}>{ETICHETTE_UMORE[u]}</span>
       <div
         className={`fame-barra ${u}`}
         role="meter"
@@ -159,9 +199,13 @@ function BarraFame({ fame, umore: u }: { fame: number; umore: Umore }) {
         aria-valuemin={0}
         aria-valuemax={10}
         aria-valuenow={fame}
+        aria-valuetext={`${String(fame).replace('.', ',')} su 10, ${ETICHETTE_UMORE[u].toLowerCase()}`}
       >
         <span style={{ width: `${fame * 10}%` }} />
       </div>
+      <span className="fame-numero" aria-hidden="true">
+        Fame {String(fame).replace('.', ',')}/10
+      </span>
     </div>
   );
 }
@@ -188,50 +232,34 @@ function VistaTana({
   const fonti = new Map(dati.fonti.map((f) => [f.id, f]));
 
   return (
-    <>
-      {inAttesaAbitudine.map((a) => (
-        <DomandaAbitudine key={a.id} azione={a} />
-      ))}
-
-      {proponiRevisione(dati.stato, adesso) && <Revisione dati={dati} onAttiva={onAttiva} />}
-
-      {serveBackup(dati.stato, dati.azioni, adesso) && <PromemoriaBackup ultimo={dati.stato.ultimoBackup} />}
-
-      <section aria-labelledby="titolo-attive">
-        <h2 id="titolo-attive">Le tue azioni ({attive.length}/3)</h2>
-        {attive.length === 0 && (
-          <div className="scheda vuoto">
-            <img src="/img/alligatore.webp" alt="" width={96} height={96} />
-            <div>
-            <h3>Nessuna azione attiva</h3>
-            <p>
-              Pensa all'ultima cosa che hai letto, visto o imparato. Qual è <strong>una</strong> cosa concreta che puoi fare
-              grazie a quella? Scrivila qui sotto: quando la farai, cosa farai e la versione da 2 minuti.
-            </p>
-            <a className="bottone" href="#aggiungi">
-              Aggiungi la prima azione ↓
-            </a>
-            </div>
-          </div>
-        )}
-        {attive.map((a) => (
-          <SchedaAzione
-            key={a.id}
-            azione={a}
-            fonte={a.fonteId ? fonti.get(a.fonteId) : undefined}
-            adesso={adesso}
-            evidenziata={evidenziata === a.id}
-            orari={dati.impostazioni.orariFaccioAlle}
-            onModifica={onModifica}
-          />
+    <div className="tana-griglia">
+      <div className="tana-principale">
+        {inAttesaAbitudine.map((a) => (
+          <DomandaAbitudine key={a.id} azione={a} />
         ))}
-      </section>
 
-      {abitudiniDaRicontrollare.length > 0 && (
-        <section aria-labelledby="titolo-abitudini">
-          <h2 id="titolo-abitudini">Abitudini da ricontrollare</h2>
-          <p className="muto piccolo">Ogni 30 giorni l'alligatore controlla che siano ancora lì.</p>
-          {abitudiniDaRicontrollare.map((a) => (
+        {proponiRevisione(dati.stato, adesso) && <Revisione dati={dati} onAttiva={onAttiva} />}
+
+        {serveBackup(dati.stato, dati.azioni, adesso) && <PromemoriaBackup ultimo={dati.stato.ultimoBackup} />}
+
+        <section aria-labelledby="titolo-attive">
+          <h2 id="titolo-attive" className="su-sfondo titolo-sezione">
+            Le tue azioni ({attive.length}/3)
+          </h2>
+          {attive.length === 0 && (
+            <div className="scheda vuoto">
+              <img src="/img/alligatore.webp" alt="" width={96} height={96} />
+              <div>
+                <h3>Nessuna azione attiva</h3>
+                <p>
+                  Pensa all'ultima cosa che hai letto, visto o imparato. Qual è <strong>una</strong> cosa concreta che puoi
+                  fare grazie a quella? Scrivila nel riquadro «Nuova azione»: quando la farai, cosa farai e la versione da 2
+                  minuti.
+                </p>
+              </div>
+            </div>
+          )}
+          {attive.map((a) => (
             <SchedaAzione
               key={a.id}
               azione={a}
@@ -243,37 +271,66 @@ function VistaTana({
             />
           ))}
         </section>
-      )}
 
-      <section className="scheda" aria-labelledby="titolo-settimana">
-        <h2 id="titolo-settimana">Questa settimana</h2>
-        <div className="griglia-2">
-          <p>
-            <strong className="numero-grande">{settimana.fontiAggiunte}</strong> fonti aggiunte
-          </p>
-          <p>
-            <strong className="numero-grande">{settimana.azioniFatte}</strong> azioni fatte
-          </p>
-        </div>
-        {settimana.fontiAggiunte > settimana.azioniFatte && (
-          <p className="muto piccolo">Più cose imparate che applicate: la prossima Fatta pareggia un po' i conti.</p>
+        {abitudiniDaRicontrollare.length > 0 && (
+          <section aria-labelledby="titolo-abitudini">
+            <h2 id="titolo-abitudini" className="su-sfondo titolo-sezione">
+              Abitudini da ricontrollare
+            </h2>
+            <p className="piccolo su-sfondo">Ogni 30 giorni l'alligatore controlla che siano ancora lì.</p>
+            {abitudiniDaRicontrollare.map((a) => (
+              <SchedaAzione
+                key={a.id}
+                azione={a}
+                fonte={a.fonteId ? fonti.get(a.fonteId) : undefined}
+                adesso={adesso}
+                evidenziata={evidenziata === a.id}
+                orari={dati.impostazioni.orariFaccioAlle}
+                onModifica={onModifica}
+              />
+            ))}
+          </section>
         )}
-      </section>
+      </div>
 
-      <section className="scheda" id="aggiungi" aria-labelledby="titolo-aggiungi">
-        <h2 id="titolo-aggiungi">Aggiunta veloce</h2>
-        <AggiuntaVeloce fonti={dati.fonti} />
-      </section>
+      <aside className="tana-laterale" aria-label="Settimana e nuove azioni">
+        <section className="scheda" aria-labelledby="titolo-settimana">
+          <h2 id="titolo-settimana">Questa settimana</h2>
+          <div className="griglia-2">
+            <p>
+              <strong className="numero-grande">{settimana.fontiAggiunte}</strong>
+              {settimana.fontiAggiunte === 1 ? 'fonte aggiunta' : 'fonti aggiunte'}
+            </p>
+            <p>
+              <strong className="numero-grande">{settimana.azioniFatte}</strong>
+              {settimana.azioniFatte === 1 ? 'azione fatta' : 'azioni fatte'}
+            </p>
+          </div>
+          {settimana.fontiAggiunte > settimana.azioniFatte && (
+            <p className="muto piccolo">Più cose imparate che applicate: la prossima Fatta pareggia un po' i conti.</p>
+          )}
+        </section>
 
-      <nav aria-label="Altre sezioni" className="riga">
-        <a className="bottone" href="#palude">
-          Palude ({palude.length})
-        </a>
-        <a className="bottone" href="#pancia">
-          Pancia ({pancia.length})
-        </a>
-      </nav>
-    </>
+        <section className="scheda" id="aggiungi" aria-labelledby="titolo-aggiungi">
+          <h2 id="titolo-aggiungi" className="sr-only">
+            Nuova azione
+          </h2>
+          <AggiuntaVeloce fonti={dati.fonti} richiudibile apertaAllInizio={attive.length === 0} />
+        </section>
+
+        <nav aria-label="Altre sezioni" className="altre-sezioni">
+          <a className="bottone" href="#palude">
+            Palude ({palude.length})
+          </a>
+          <a className="bottone" href="#pancia">
+            Pancia ({pancia.length})
+          </a>
+          <a className="bottone" href="#fonti">
+            Fonti ({dati.fonti.length})
+          </a>
+        </nav>
+      </aside>
+    </div>
   );
 }
 
@@ -308,12 +365,14 @@ function SchedaAzione({
   const onFatta = () =>
     esegui(async () => {
       const r = await fatta(azione.id);
-      return r.chiediAbitudine ? '' : 'Fatta! L\'alligatore ringrazia.';
+      offriAnnulla(r.ricevuta, r.chiediAbitudine ? 'Fatta! Quinta volta: rispondi alla domanda qui sopra.' : 'Fatta! L\'alligatore ringrazia.');
+      return '';
     });
   const onNonAncora = () =>
     esegui(async () => {
-      await nonAncora(azione.id);
-      return 'Ok, torna domani.';
+      const r = await nonAncora(azione.id);
+      offriAnnulla(r.ricevuta, 'Ok, torna domani.');
+      return '';
     });
   const onPiuTardi = () =>
     esegui(async () => {
@@ -330,27 +389,27 @@ function SchedaAzione({
   return (
     <article
       id={`azione-${azione.id}`}
-      className={`scheda${evidenziata ? ' evidenziata' : ''}`}
+      className={`scheda${evidenziata ? ' evidenziata' : ''}${dovuta ? '' : ' quieta'}`}
       tabIndex={-1}
       aria-labelledby={`titolo-${azione.id}`}
     >
-      <div className="riga" style={{ justifyContent: 'space-between' }}>
-        <span className="muto piccolo">
+      <div className="azione-contesto">
+        <span>
           Quando {azione.quando}
-          {fonte && <> · da «{fonte.titolo}»</>}
+          {fonte && <>, da «{fonte.titolo}»</>}
         </span>
         <span className={`etichetta${dovuta ? ' oggi' : ''}`}>
           {dovuta ? 'Da fare' : `Torna ${formattaQuando(azione.prossimaComparsa, adesso)}`}
         </span>
       </div>
-      <h3 id={`titolo-${azione.id}`} style={{ fontSize: '1.2rem', margin: '6px 0' }}>
+      <h3 id={`titolo-${azione.id}`} className="azione-titolo">
         {azione.faro}
       </h3>
-      <p className="muto piccolo">
-        Versione da 2 minuti: {azione.versione2min}
-        {azione.tipo === 'ricorrente' && azione.stato === 'attiva' && <> · livello {azione.livello}/5</>}
-        {azione.tipo === 'singola' && <> · una volta sola</>}
-      </p>
+      <div className="azione-dettagli">
+        <span>Versione da 2 minuti: {azione.versione2min}</span>
+        {azione.tipo === 'ricorrente' && azione.stato === 'attiva' && <Pallini livello={azione.livello} />}
+        {azione.tipo === 'singola' && <span>Una volta sola</span>}
+      </div>
 
       {proponi && (
         <div className="avviso" role="note">
@@ -364,14 +423,19 @@ function SchedaAzione({
             <button type="button" onClick={() => onModifica(azione, 'quando')}>
               Cambia momento
             </button>
-            <button type="button" className="pericolo" onClick={() => void chiudiAzione(azione.id, 'butta')}>
+            <button type="button" className="pericolo" onClick={() => void chiudiConAnnulla(azione.id, 'butta')}>
               Butta
             </button>
           </div>
         </div>
       )}
 
-      <div className="riga" style={{ marginTop: 8 }}>
+      {azione.inAttesaAbitudine ? (
+        <p className="piccolo" style={{ marginTop: 8 }}>
+          Cinque volte fatta: rispondi alla domanda <strong>«È diventata abitudine?»</strong> qui sopra.
+        </p>
+      ) : (
+      <div className="azione-pulsanti">
         <button type="button" className="primario" onClick={onFatta}>
           Fatta
         </button>
@@ -388,8 +452,9 @@ function SchedaAzione({
           Modifica
         </button>
       </div>
-      {menuOrario && (
-        <div className="riga" style={{ marginTop: 8 }} role="group" aria-label="Quando la fai?">
+      )}
+      {menuOrario && !azione.inAttesaAbitudine && (
+        <div className="azione-pulsanti" style={{ marginTop: 'var(--s-2)' }} role="group" aria-label="Quando la fai?">
           <button type="button" onClick={() => onFaccioAlle('tra30')}>
             Tra 30 minuti
           </button>
@@ -405,6 +470,20 @@ function SchedaAzione({
         {esito}
       </p>
     </article>
+  );
+}
+
+/** Il ritmo di una ricorrente: un pallino pieno per ogni livello raggiunto (0-5). */
+function Pallini({ livello }: { livello: number }) {
+  return (
+    <span className="riga" style={{ gap: 'var(--s-2)' }}>
+      <span className="pallini" role="img" aria-label={`Ritmo: livello ${livello} su 5`}>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <span key={i} className={i < livello ? 'pieno' : undefined} />
+        ))}
+      </span>
+      <span aria-hidden="true">Ritmo</span>
+    </span>
   );
 }
 
@@ -445,13 +524,13 @@ function Revisione({ dati, onAttiva }: { dati: Dati; onAttiva: (id: string) => P
               <li key={a.id} className="riga" style={{ justifyContent: 'space-between' }}>
                 <span>{a.faro}</span>
                 <span className="riga">
-                  <button type="button" onClick={() => void chiudiAzione(a.id, 'chiudi')}>
+                  <button type="button" onClick={() => void chiudiConAnnulla(a.id, 'chiudi')}>
                     Chiudi
                   </button>
-                  <button type="button" onClick={() => void chiudiAzione(a.id, 'palude')}>
+                  <button type="button" onClick={() => void chiudiConAnnulla(a.id, 'palude')}>
                     In Palude
                   </button>
-                  <button type="button" className="pericolo" onClick={() => void chiudiAzione(a.id, 'butta')}>
+                  <button type="button" className="pericolo" onClick={() => void chiudiConAnnulla(a.id, 'butta')}>
                     Butta
                   </button>
                 </span>
@@ -471,7 +550,7 @@ function Revisione({ dati, onAttiva }: { dati: Dati; onAttiva: (id: string) => P
                   <button type="button" onClick={() => void onAttiva(a.id)}>
                     Attiva
                   </button>
-                  <button type="button" className="pericolo" onClick={() => void chiudiAzione(a.id, 'butta')}>
+                  <button type="button" className="pericolo" onClick={() => void chiudiConAnnulla(a.id, 'butta')}>
                     Butta
                   </button>
                 </span>
@@ -521,7 +600,7 @@ function VistaPalude({
               <button type="button" onClick={() => onModifica(a, 'faro')}>
                 Modifica
               </button>
-              <button type="button" className="pericolo" onClick={() => void chiudiAzione(a.id, 'butta')}>
+              <button type="button" className="pericolo" onClick={() => void chiudiConAnnulla(a.id, 'butta')}>
                 Butta
               </button>
             </div>
@@ -585,5 +664,29 @@ function PromemoriaBackup({ ultimo }: { ultimo?: number }) {
         </button>
       </div>
     </section>
+  );
+}
+
+/** Le nuove schede dopo la prima del giorno: calma, una riga e il pulsante per la Tana. */
+function PaginaTranquilla({ dati, adesso, onApri }: { dati: Dati; adesso: number; onApri: () => void }) {
+  const azione = scegliAzioneDaRicordare(dati.azioni, adesso);
+  return (
+    <main className="tranquilla">
+      <div className="tranquilla-box">
+        <img src="/img/alligatore.webp" alt="" width={44} height={44} />
+        <div>
+          {azione ? (
+            <p>
+              Oggi tocca a: <strong>«{azione.faro}»</strong>
+            </p>
+          ) : (
+            <p className="muto">Niente in scadenza adesso. Buona navigazione.</p>
+          )}
+          <button type="button" className="collegamento" onClick={onApri}>
+            Apri la Tana
+          </button>
+        </div>
+      </div>
+    </main>
   );
 }

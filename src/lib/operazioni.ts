@@ -20,11 +20,44 @@ import {
   type SceltaFaccioAlle,
 } from '../core/rhythm';
 import { chiaveGiorno, MINUTO } from '../core/time';
-import type { Azione, Evento, Fonte, Impostazioni, TipoAzione, TipoEvento, TipoFonte } from '../core/types';
+import type { Azione, Evento, Fonte, Impostazioni, StatoAlligatore, TipoAzione, TipoEvento, TipoFonte } from '../core/types';
 import { annullaPromemoriaRichiesto, chiudiNotifichePer, programmaPromemoriaRichiesto, ripianificaOggi } from './promemoria';
 import { inCoda, leggiDati, nuovoId, scriviDati } from './storage';
 
 export const MINUTI_SILENZIO = 45;
+
+/** Quello che serve per tornare indietro dopo un clic (Fatta, Non ancora, Butta...). */
+export interface Ricevuta {
+  /** L'azione com'era prima del clic */
+  azione: Azione;
+  /** Fame com'era prima del clic */
+  fame: number;
+  ignorateDaContare: number;
+  /** Eventi registrati dal clic, da togliere */
+  eventi: string[];
+}
+
+function ricevuta(azione: Azione, stato: StatoAlligatore, eventi: Evento[] = []): Ricevuta {
+  return { azione, fame: stato.fame, ignorateDaContare: stato.ignorateDaContare, eventi: eventi.map((e) => e.id) };
+}
+
+/** Annulla un clic: rimette l'azione e la fame com'erano e toglie gli eventi registrati. */
+export function annulla(r: Ricevuta): Promise<void> {
+  return inCoda(async () => {
+    const dati = await leggiDati();
+    const togli = new Set(r.eventi);
+    await scriviDati({
+      azioni: sostituisci(dati.azioni, r.azione),
+      eventi: dati.eventi.filter((e) => !togli.has(e.id)),
+      stato: { ...dati.stato, fame: r.fame, ignorateDaContare: r.ignorateDaContare },
+    });
+    // Se aveva un promemoria a un'ora precisa ("La faccio alle...", "Più tardi"), lo ripristina.
+    const a = r.azione;
+    if ((a.stato === 'attiva' || a.stato === 'abitudine') && a.prossimaComparsa > Date.now()) {
+      await programmaPromemoriaRichiesto(a.id, a.prossimaComparsa);
+    }
+  });
+}
 
 function evento(tipo: TipoEvento, momento: number, azioneId?: string): Evento {
   return { id: nuovoId(), tipo, momento, ...(azioneId ? { azioneId } : {}) };
@@ -77,19 +110,21 @@ export function aggiungiAzione(n: NuovaAzione): Promise<Azione> {
   });
 }
 
-export function fatta(id: string): Promise<{ chiediAbitudine: boolean }> {
+export function fatta(id: string): Promise<{ chiediAbitudine: boolean; ricevuta: Ricevuta }> {
   return inCoda(async () => {
     const adesso = Date.now();
     const dati = await leggiDati();
-    const r = segnaFatta(trova(dati, id), adesso);
+    const prima = trova(dati, id);
+    const r = segnaFatta(prima, adesso);
+    const e = evento('fatta', adesso, id);
     await scriviDati({
       azioni: sostituisci(dati.azioni, r.azione),
-      eventi: [...dati.eventi, evento('fatta', adesso, id)],
+      eventi: [...dati.eventi, e],
       stato: applicaEvento(dati.stato, 'fatta'),
     });
     await annullaPromemoriaRichiesto(id);
     await chiudiNotifichePer(id);
-    return { chiediAbitudine: r.chiediAbitudine };
+    return { chiediAbitudine: r.chiediAbitudine, ricevuta: ricevuta(prima, dati.stato, [e]) };
   });
 }
 
@@ -100,19 +135,21 @@ export function rispondiDomandaAbitudine(id: string, diventata: boolean): Promis
   });
 }
 
-export function nonAncora(id: string): Promise<{ proponiAlternative: boolean }> {
+export function nonAncora(id: string): Promise<{ proponiAlternative: boolean; ricevuta: Ricevuta }> {
   return inCoda(async () => {
     const adesso = Date.now();
     const dati = await leggiDati();
-    const r = segnaNonAncora(trova(dati, id), adesso);
+    const prima = trova(dati, id);
+    const r = segnaNonAncora(prima, adesso);
+    const e = evento('non_ancora', adesso, id);
     await scriviDati({
       azioni: sostituisci(dati.azioni, r.azione),
-      eventi: [...dati.eventi, evento('non_ancora', adesso, id)],
+      eventi: [...dati.eventi, e],
       stato: applicaEvento(dati.stato, 'non_ancora'),
     });
     await annullaPromemoriaRichiesto(id);
     await chiudiNotifichePer(id);
-    return { proponiAlternative: r.proponiAlternative };
+    return { proponiAlternative: r.proponiAlternative, ricevuta: ricevuta(prima, dati.stato, [e]) };
   });
 }
 
@@ -152,7 +189,7 @@ export function attivaAzione(id: string): Promise<EsitoAttivazione> {
 
 export type Chiusura = 'palude' | 'butta' | 'chiudi';
 
-export function chiudiAzione(id: string, come: Chiusura): Promise<void> {
+export function chiudiAzione(id: string, come: Chiusura): Promise<Ricevuta> {
   return inCoda(async () => {
     const adesso = Date.now();
     const dati = await leggiDati();
@@ -161,6 +198,7 @@ export function chiudiAzione(id: string, come: Chiusura): Promise<void> {
     await scriviDati({ azioni: sostituisci(dati.azioni, nuova) });
     await annullaPromemoriaRichiesto(id);
     await chiudiNotifichePer(id);
+    return ricevuta(a, dati.stato);
   });
 }
 
@@ -206,6 +244,16 @@ export function terminaSilenzio(): Promise<void> {
     const stato = { ...dati.stato };
     delete stato.silenzioFino;
     await scriviDati({ stato });
+  });
+}
+
+/** La Tana completa di oggi è stata mostrata: le prossime nuove schede saranno tranquille. */
+export function segnaTanaVista(): Promise<void> {
+  return inCoda(async () => {
+    const dati = await leggiDati();
+    const oggi = chiaveGiorno(Date.now());
+    if (dati.stato.tanaVistaIl === oggi) return;
+    await scriviDati({ stato: { ...dati.stato, tanaVistaIl: oggi } });
   });
 }
 

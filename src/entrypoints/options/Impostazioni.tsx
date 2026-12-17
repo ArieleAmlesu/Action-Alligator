@@ -6,7 +6,9 @@ import type { Finestra, Impostazioni as TipoImpostazioni } from '../../core/type
 import { salvaImpostazioni, sostituisciTuttiIDati } from '../../lib/operazioni';
 import { chiediPermessoSito, haPermessoSito, revocaPermessoSito } from '../../lib/postit';
 import { scaricaBackup } from '../../lib/backup';
+import { rimuoviSfondo, salvaSfondo, urlSfondo } from '../../lib/sfondo';
 import { leggiDati } from '../../lib/storage';
+import { useSfondo } from '../../ui/Sfondo';
 import { useDati } from '../../ui/useDati';
 
 export function Impostazioni() {
@@ -22,6 +24,8 @@ export function Impostazioni() {
         Tutto resta su questo computer, in Firefox. Nessun dato esce dall'estensione.
       </p>
       <Orari impostazioni={dati.impostazioni} />
+      <NuovaScheda attivo={dati.impostazioni.tanaUnaVoltaAlGiorno} />
+      <SfondoSezione />
       <PostIt impostazioni={dati.impostazioni} />
       <DatiSezione ultimoBackup={dati.stato.ultimoBackup} />
     </main>
@@ -49,7 +53,7 @@ function Orari({ impostazioni }: { impostazioni: TipoImpostazioni }) {
     e.preventDefault();
     if (errori.length) return;
     const attuali = (await leggiDati()).impostazioni;
-    await salvaImpostazioni({ ...bozza, postit: attuali.postit });
+    await salvaImpostazioni({ ...bozza, postit: attuali.postit, tanaUnaVoltaAlGiorno: attuali.tanaUnaVoltaAlGiorno });
     setEsito('Salvate. I promemoria di oggi sono stati ripianificati.');
   }
 
@@ -60,14 +64,14 @@ function Orari({ impostazioni }: { impostazioni: TipoImpostazioni }) {
     <form className="scheda" onSubmit={salva} aria-labelledby={`${id}-titolo`}>
       <h2 id={`${id}-titolo`}>Quando può farsi sentire</h2>
 
-      <fieldset style={{ border: 'none', padding: 0, margin: '0 0 16px' }}>
-        <legend style={{ fontWeight: 600, marginBottom: 6 }}>Appuntamento fisso</legend>
+      <fieldset className="gruppo">
+        <legend>Appuntamento fisso</legend>
         <p className="muto piccolo">
           Ogni giorno a quest'ora ti ricorda l'azione del giorno. Se a quell'ora il computer è spento o non ci sei, arriva
           appena torni (entro 4 ore). Conta come uno dei promemoria del giorno.
         </p>
         <div className="riga">
-          <label className="riga" style={{ fontWeight: 400, margin: 0 }}>
+          <label className="scelta">
             <input
               type="checkbox"
               checked={bozza.appuntamento.attivo}
@@ -89,8 +93,8 @@ function Orari({ impostazioni }: { impostazioni: TipoImpostazioni }) {
         </div>
       </fieldset>
 
-      <fieldset style={{ border: 'none', padding: 0, margin: '0 0 16px' }}>
-        <legend style={{ fontWeight: 600, marginBottom: 6 }}>Orari attivi</legend>
+      <fieldset className="gruppo">
+        <legend>Orari attivi</legend>
         <p className="muto piccolo">I promemoria casuali arrivano solo in questa fascia.</p>
         <div className="riga">
           <label htmlFor={`${id}-da`} style={{ margin: 0 }}>
@@ -116,8 +120,8 @@ function Orari({ impostazioni }: { impostazioni: TipoImpostazioni }) {
         </div>
       </fieldset>
 
-      <fieldset style={{ border: 'none', padding: 0, margin: '0 0 16px' }}>
-        <legend style={{ fontWeight: 600, marginBottom: 6 }}>Finestre di silenzio</legend>
+      <fieldset className="gruppo">
+        <legend>Finestre di silenzio</legend>
         <p className="muto piccolo">Mai notifiche in queste fasce. Possono scavalcare la mezzanotte (es. 22:30 → 07:30).</p>
         <ul className="pulita">
           {bozza.finestreSilenzio.map((f, i) => (
@@ -150,8 +154,8 @@ function Orari({ impostazioni }: { impostazioni: TipoImpostazioni }) {
         </button>
       </fieldset>
 
-      <fieldset style={{ border: 'none', padding: 0, margin: '0 0 16px' }}>
-        <legend style={{ fontWeight: 600, marginBottom: 6 }}>"La faccio alle…"</legend>
+      <fieldset className="gruppo">
+        <legend>"La faccio alle…"</legend>
         <div className="riga">
           <label htmlFor={`${id}-sera`} style={{ margin: 0 }}>
             Stasera alle
@@ -190,6 +194,105 @@ function Orari({ impostazioni }: { impostazioni: TipoImpostazioni }) {
         </span>
       </div>
     </form>
+  );
+}
+
+function NuovaScheda({ attivo }: { attivo: boolean }) {
+  const id = useId();
+  async function cambia(valore: boolean) {
+    const attuali = (await leggiDati()).impostazioni;
+    await salvaImpostazioni({ ...attuali, tanaUnaVoltaAlGiorno: valore });
+  }
+  return (
+    <section className="scheda" aria-labelledby={`${id}-titolo`}>
+      <h2 id={`${id}-titolo`}>Nuova scheda</h2>
+      <label className="scelta">
+        <input type="checkbox" checked={attivo} onChange={(e) => void cambia(e.target.checked)} />
+        Mostra la Tana completa solo alla prima nuova scheda del giorno
+      </label>
+      <p className="muto piccolo" style={{ marginTop: 6 }}>
+        Le nuove schede successive mostrano una pagina tranquilla con l'azione del momento e il pulsante "Apri la Tana".
+        Togliendo la spunta, la Tana completa compare a ogni nuova scheda.
+      </p>
+    </section>
+  );
+}
+
+function SfondoSezione() {
+  const id = useId();
+  const { caricato, personale } = useSfondo();
+  const [esito, setEsito] = useState('');
+  const [inCorso, setInCorso] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function scegli(file: File | undefined) {
+    if (!file) return;
+    setInCorso(true);
+    setEsito('');
+    try {
+      await salvaSfondo(file);
+      setEsito('Sfondo cambiato: lo vedi alla prossima nuova scheda.');
+    } catch (e) {
+      setEsito(e instanceof Error ? e.message : 'Non sono riuscito a usare questa immagine.');
+    } finally {
+      setInCorso(false);
+    }
+  }
+
+  async function predefinito() {
+    await rimuoviSfondo();
+    setEsito('Tornato allo sfondo predefinito.');
+  }
+
+  return (
+    <section className="scheda" aria-labelledby={`${id}-titolo`}>
+      <h2 id={`${id}-titolo`}>Sfondo della nuova scheda</h2>
+      <div className="riga" style={{ alignItems: 'flex-start', gap: 16 }}>
+        {caricato && (
+          <img
+            src={urlSfondo(personale)}
+            alt={personale ? `Sfondo attuale: ${personale.nome}` : 'Sfondo attuale: quello predefinito'}
+            width={192}
+            height={108}
+            className="anteprima-sfondo"
+          />
+        )}
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <p className="piccolo" style={{ marginTop: 0 }}>
+            Attuale: <strong>{personale ? personale.nome || 'la tua immagine' : 'predefinito'}</strong>
+          </p>
+          <div className="riga">
+            <button type="button" onClick={() => fileRef.current?.click()} disabled={inCorso}>
+              {inCorso ? 'Sto preparando l\'immagine…' : 'Scegli un\'immagine…'}
+            </button>
+            {personale && (
+              <button type="button" onClick={() => void predefinito()}>
+                Torna allo sfondo predefinito
+              </button>
+            )}
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            hidden
+            tabIndex={-1}
+            aria-label="Immagine da usare come sfondo"
+            onChange={(e) => {
+              void scegli(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+          <p className="muto piccolo" style={{ marginTop: 6 }}>
+            JPG, PNG, WebP o GIF. L'immagine resta solo in questo Firefox e viene ridotta per non appesantire. Non è
+            inclusa nell'export JSON: se cambi computer, sceglila di nuovo.
+          </p>
+        </div>
+      </div>
+      <p className="muto piccolo messaggio-stato" role="status">
+        {esito}
+      </p>
+    </section>
   );
 }
 
@@ -255,7 +358,7 @@ function PostIt({ impostazioni }: { impostazioni: TipoImpostazioni }) {
         Un riquadro piccolo nell'angolo in basso a sinistra, con l'azione del momento. Si chiude con un clic, sparisce a
         schermo intero e non ferma mai i video. L'estensione chiede il permesso solo per i siti che aggiungi qui.
       </p>
-      <label className="riga" style={{ fontWeight: 400 }}>
+      <label className="scelta">
         <input type="checkbox" checked={attivo} onChange={(e) => void salvaPostit({ attivo: e.target.checked, siti })} />
         Mostra il post-it sui siti scelti
       </label>

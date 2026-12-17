@@ -63,20 +63,43 @@ describe('fame giornaliera', () => {
     expect(r.ultimoGiornoValutato).toBe('2026-11-03');
   });
 
-  it('+1 per ogni giorno con azione in scadenza e nessuna Fatta', () => {
-    const stato = s({ ultimoGiornoValutato: '2026-11-01' });
-    // Azione in attesa dal 2 novembre: 2 e 3 sono giorni a digiuno.
-    const r = valutaGiorniPassati(stato, [azione({ prossimaComparsa: d(2026, 11, 2, 8) })], [], OGGI);
-    expect(r.fame).toBe(6);
+  it('+2 per ogni giorno con Firefox aperto, azione in scadenza e nessuna Fatta', () => {
+    const stato = s({ ultimoGiornoValutato: '2026-11-01', giorniInScadenza: ['2026-11-02', '2026-11-03'] });
+    const r = valutaGiorniPassati(stato, [], [], OGGI);
+    expect(r.fame).toBe(8);
     expect(r.ultimoGiornoValutato).toBe('2026-11-03');
     // Rivalutare lo stesso giorno non cambia nulla.
     expect(valutaGiorniPassati(r, [], [], OGGI + 3_600_000)).toEqual(r);
   });
 
+  it('i giorni a computer spento non fanno salire la fame', () => {
+    // Vacanza: l'azione aspetta dal 20 ottobre, ma Firefox non era mai aperto.
+    const stato = s({ ultimoGiornoValutato: '2026-10-20', giorniInScadenza: ['2026-10-20'] });
+    const r = valutaGiorniPassati(stato, [azione({ prossimaComparsa: d(2026, 10, 20, 8) })], [], OGGI);
+    expect(r.fame).toBe(4);
+    expect(r.ultimoGiornoValutato).toBe('2026-11-03');
+  });
+
   it('un giorno con una Fatta non conta', () => {
     const stato = s({ ultimoGiornoValutato: '2026-11-01', giorniInScadenza: ['2026-11-02', '2026-11-03'] });
     const r = valutaGiorniPassati(stato, [], [ev('fatta', d(2026, 11, 3, 18))], OGGI);
-    expect(r.fame).toBe(5);
+    expect(r.fame).toBe(6);
+  });
+
+  it('da vigile ad affamato dopo 1 giorno a digiuno, feroce dopo 3, e mai oltre 10', () => {
+    const uno = valutaGiorniPassati(s({ ultimoGiornoValutato: '2026-11-02', giorniInScadenza: ['2026-11-03'] }), [], [], OGGI);
+    expect(uno.fame).toBe(6);
+    expect(umore(uno.fame)).toBe('affamato');
+    const tre = valutaGiorniPassati(
+      s({ ultimoGiornoValutato: '2026-10-31', giorniInScadenza: ['2026-11-01', '2026-11-02', '2026-11-03'] }),
+      [],
+      [],
+      OGGI,
+    );
+    expect(tre.fame).toBe(10);
+    expect(umore(tre.fame)).toBe('feroce');
+    const quasiPieno = valutaGiorniPassati(s({ fame: 9, ultimoGiornoValutato: '2026-11-02', giorniInScadenza: ['2026-11-03'] }), [], [], OGGI);
+    expect(quasiPieno.fame).toBe(10);
   });
 
   it('un giorno senza azioni in scadenza non conta', () => {
