@@ -26,8 +26,9 @@ import { BarraAnnulla, offriAnnulla } from '../../ui/Annulla';
 import { ModificaAzione, ScegliQualeChiudere, type CampoDaModificare } from '../../ui/Dialoghi';
 import { formattaOra, formattaQuando, minutiRimasti } from '../../ui/format';
 import { useAdesso, useDati } from '../../ui/useDati';
+import { VistaFonti } from './VistaFonti';
 
-type Vista = 'tana' | 'palude' | 'pancia';
+type Vista = 'tana' | 'palude' | 'pancia' | 'fonti';
 
 const TESTO_CHIUSURA: Record<Chiusura, string> = {
   butta: 'Buttata.',
@@ -42,7 +43,7 @@ async function chiudiConAnnulla(id: string, come: Chiusura) {
 
 function vistaDaHash(): Vista {
   const h = location.hash.replace('#', '');
-  return h === 'palude' || h === 'pancia' ? h : 'tana';
+  return h === 'palude' || h === 'pancia' || h === 'fonti' ? h : 'tana';
 }
 
 export function Tana() {
@@ -113,6 +114,11 @@ export function Tana() {
       {vista === 'pancia' && (
         <div className="colonna-stretta">
           <VistaPancia dati={dati} />
+        </div>
+      )}
+      {vista === 'fonti' && (
+        <div className="colonna-stretta">
+          <VistaFonti dati={dati} />
         </div>
       )}
 
@@ -318,6 +324,9 @@ function VistaTana({
           </a>
           <a className="bottone" href="#pancia">
             Pancia ({pancia.length})
+          </a>
+          <a className="bottone" href="#fonti">
+            Fonti ({dati.fonti.length})
           </a>
         </nav>
       </aside>

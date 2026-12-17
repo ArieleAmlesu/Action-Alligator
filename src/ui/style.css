@@ -630,11 +630,35 @@ ul.pulita > li:first-child {
   border-top: none;
 }
 
-/* Link a Palude e Pancia nella colonna laterale */
+/* Link a Palude, Pancia e Fonti nella colonna laterale */
 .altre-sezioni {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
   gap: var(--s-2);
+}
+
+/* --- Pagina Fonti --- */
+.fonte-regina {
+  border-left: 5px solid var(--verde-chiaro);
+}
+.fonte-titolo {
+  font-size: var(--t-1);
+  margin: 0;
+  color: var(--testo);
+}
+.fonte-numeri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  list-style: none;
+  padding: 0;
+  margin: var(--s-2) 0;
+}
+.fonte-numeri strong {
+  font-family: var(--font-titoli);
+  font-size: var(--t-1);
+  font-variant-numeric: tabular-nums;
+  color: var(--verde);
 }
 
 dialog {

@@ -163,6 +163,15 @@ Gli stati sono: **Sazio** (0-2), **Vigile** (3-5), **Affamato** (6-8) e **Feroce
 - Le notifiche di Firefox non hanno pulsanti: **clicca la notifica** e si apre la Tana con l'azione evidenziata.
 - Una notifica chiusa, o non cliccata entro 30 minuti, conta come ignorata.
 
+### Fonti
+
+Dalla Tana, pulsante **Fonti** nella colonna di destra. Per ogni libro, corso, video o esperienza vedi:
+- quante azioni ne sono nate;
+- quante volte le hai fatte;
+- quante sono diventate abitudini, quante sono concluse, attive, in Palude o buttate.
+
+Le fonti sono ordinate per quante volte hai messo in pratica le loro azioni. In cima compare **la fonte che ti ha cambiato di più**. Ti aiuta a scegliere cosa leggere o guardare dopo.
+
 ### Copia dei dati
 
 Se passano 2 settimane senza che tu abbia salvato una copia, la Tana te lo ricorda con un riquadro: **Salva una copia adesso** oppure **Più tardi** (te lo ripropone dopo 3 giorni).
